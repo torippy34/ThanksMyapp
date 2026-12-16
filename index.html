@@ -333,6 +333,8 @@ nav button.on svg{color:var(--aqua);filter:drop-shadow(0 0 6px rgba(127,224,255,
 .emb{min-height:200px}
 .emb iframe{max-width:100%!important}
 .hint{color:var(--sub);font-size:13px}
+.retry{text-align:center;color:var(--sub);font-size:14px;margin-top:6px}
+.retry button{margin-top:6px;padding:0 20px;border-radius:12px;background:rgba(255,255,255,.9);color:var(--deep);font-weight:700}
 .nc img{display:block;width:100%;height:120px;object-fit:cover;border-radius:8px;margin-bottom:8px}
 </style>
 <div class="rd" id="rd" role="dialog" aria-modal="true" aria-labelledby="rdt">
@@ -393,7 +395,7 @@ const FEEDS={
  'ライフ':['https://www.lifehacker.jp/feed/index.xml',YH('science')]
 };
 const GENS=Object.keys(FEEDS);
-const PROX=[u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://corsproxy.io/?url='+encodeURIComponent(u)];
+const PROX=[u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(u),u=>'https://corsproxy.io/?url='+encodeURIComponent(u)];
 async function tfetch(url,ms=12000){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms);try{const r=await fetch(url,{signal:ac.signal});if(!r.ok)throw new Error(r.status);return r}finally{clearTimeout(t)}}
 async function viaProxy(u){for(const p of PROX){try{return await (await tfetch(p(u))).text()}catch(e){}}throw new Error('proxy')}
 const strip=h=>{try{return (new DOMParser().parseFromString(String(h||''),'text/html').body.textContent||'').replace(/\s+/g,' ').trim()}catch(e){return ''}};
@@ -436,12 +438,31 @@ async function getGenre(g,force){
  fcache[g]={at:Date.now(),items:items.slice(0,30)};sv(K+'f',fcache);
  return fcache[g].items;
 }
-async function extract(u){
+const NG=/Copyright|無断転載|©|Cookie|cookie|ログイン|利用規約|プライバシー|ブックマーク|シェアする|この記事について|関連記事|コメントを書く|広告/;
+async function jina(u){
+ const t=await (await tfetch('https://r.jina.ai/'+u,25000)).text();
+ const i=t.indexOf('Markdown Content:');const body=i>=0?t.slice(i+17):t;
+ const lines=body.split('\n').map(l=>l.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/^[#>*\-+\d.\s]+(?=\S)/,'').replace(/[*_`]/g,'').trim()).filter(l=>l.length>=30&&!NG.test(l)&&(l.match(/\|/g)||[]).length<2&&!/^https?:/.test(l));
+ const links=[...body.matchAll(/\((https:\/\/news\.yahoo\.co\.jp\/articles\/[^)\s]+)\)/g)].map(m=>m[1]);
+ const img=(t.match(/!\[[^\]]*\]\((https:\/\/[^)\s]+\.(?:jpe?g|png|webp)[^)\s]*)\)/i)||[])[1]||'';
+ return{ps:[...new Set(lines)].slice(0,12),links,img};
+}
+async function fromHtml(u){
  const h=await viaProxy(u);const d=new DOMParser().parseFromString(h,'text/html');
  const meta=p=>{const m=d.querySelector(`meta[property="${p}"]`)||d.querySelector(`meta[name="${p}"]`);return m?m.getAttribute('content')||'':''};
- let ps=[...d.querySelectorAll('article p, main p, p')].map(p=>p.textContent.replace(/\s+/g,' ').trim()).filter(t=>t.length>=40&&!/Copyright|無断転載|©|Cookie|ログイン/.test(t));
- ps=[...new Set(ps)].slice(0,8);
- return{img:okUrl(meta('og:image')),desc:strip(meta('og:description')),ps};
+ let ps=[...d.querySelectorAll('article p, main p, p')].map(p=>p.textContent.replace(/\s+/g,' ').trim()).filter(t=>t.length>=30&&!NG.test(t));
+ const links=[...d.querySelectorAll('a[href*="news.yahoo.co.jp/articles/"]')].map(a=>a.href);
+ return{img:okUrl(meta('og:image')),desc:strip(meta('og:description')),ps:[...new Set(ps)].slice(0,12),links};
+}
+async function extract(u){
+ let r={ps:[],img:'',desc:''},links=[];
+ try{const j=await jina(u);r.ps=j.ps;r.img=okUrl(j.img);links=j.links}catch(e){}
+ if(r.ps.length<2){try{const h=await fromHtml(u);if(h.ps.length>r.ps.length)r.ps=h.ps;r.desc=h.desc;r.img=r.img||h.img;links=links.length?links:h.links}catch(e){}}
+ if(/news\.yahoo\.co\.jp\/pickup\//.test(u)&&links[0]){
+  let r2={ps:[]};try{r2=await jina(links[0])}catch(e){try{r2=await fromHtml(links[0])}catch(e2){}}
+  if(r2.ps.length>r.ps.length){r.desc=r.desc||r.ps[0]||'';r.ps=r2.ps;r.img=r.img||okUrl(r2.img)}
+ }
+ return r;
 }
 
 /* ---------- 動画（YouTubeチャンネルの新着） ---------- */
@@ -598,7 +619,9 @@ async function rArt(v){
  $('rdc').innerHTML=body({loading:1});
  const tok=++rtok;let x={ps:[]};
  if(n.link){try{x=await extract(n.link)}catch(e){}}
- n.ext=x;if(tok===rtok)$('rdc').innerHTML=body({...x,done:1});
+ if(x.ps.length)n.ext=x;
+ if(tok!==rtok)return;
+ $('rdc').innerHTML=body({...x,done:1})+(x.ps.length?'':'<div class="retry"><p>本文を読み込めませんでした。混み合っている可能性があります。</p><button data-retry>もう一度読み込む</button></div>');
 }
 async function rVids(v,force){
  head(v.title,'動画ライブラリ');
@@ -625,6 +648,7 @@ $('rdr').addEventListener('click',()=>{const v=rstack[rstack.length-1];if(!v)ret
 });
 $('rdc').addEventListener('click',async e=>{
  const v=rstack[rstack.length-1];if(!v)return;
+ if(e.target.closest('[data-retry]')){rRender();return}
  const ri=e.target.closest('[data-ri]');
  if(ri&&v.items){const n=v.items[+ri.dataset.ri];rPush(v.k==='vids'?{k:'vid',item:n}:{k:'art',item:n});return}
  const ci=e.target.closest('[data-ci]');if(ci){rPush({k:'clip',c:clips[+ci.dataset.ci]});return}
