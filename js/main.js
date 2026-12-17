@@ -1,0 +1,45 @@
+// 起動
+import { $, load, save, settings, saveSettings, hm } from './util.js';
+import { initTabs, initPanels, initSheets, initBanner, openSheet, closeSheets, toast } from './ui.js';
+import { getGenre, isFresh } from './feeds.js';
+import { GROUPS } from './people.js';
+import { initReader } from './reader.js';
+import { initChat, renderList, talkNow, resetChat } from './chat.js';
+import { initMail, render as renderMail, resetMail } from './mail.js';
+import { initTasks, resetTasks } from './tasks.js';
+
+initPanels(); initSheets(); initBanner(); initReader();
+initChat(); initMail(); initTasks();
+initTabs();
+
+/* メモ */
+const memo = $('memo');
+memo.value = load('memo', (() => { try { return JSON.parse(localStorage.getItem('tb_v1m') || '""'); } catch { return ''; } })());
+memo.addEventListener('input', () => { save('memo', memo.value); $('memoSaved').textContent = `${hm(new Date())}に保存しました`; });
+
+/* 設定 */
+const sw = $('setAuto');
+$('openSettings').addEventListener('click', () => {
+  $('setName').value = settings.me === 'あなた' ? '' : settings.me;
+  sw.setAttribute('aria-checked', String(settings.auto)); $('setIv').value = String(settings.iv);
+  $('setReset').textContent = 'データを初期化'; $('setReset').dataset.armed = '';
+  openSheet('s-settings');
+});
+sw.addEventListener('click', () => { settings.auto = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', String(settings.auto)); saveSettings(); });
+$('setName').addEventListener('change', () => { settings.me = $('setName').value.trim().replace(/^@/, '') || 'あなた'; saveSettings(); renderList(); renderMail(); });
+$('setIv').addEventListener('change', () => { settings.iv = +$('setIv').value || 5; saveSettings(); });
+$('setNow').addEventListener('click', () => { closeSheets(); talkNow(); });
+$('setReset').addEventListener('click', (e) => {
+  const b = e.currentTarget;
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'もう一度押すと初期化します'; return; }
+  resetChat(); resetMail(); resetTasks(); closeSheets(); toast('初期化しました');
+});
+
+/* よく使うジャンルを先に読み込んでおく */
+setTimeout(async () => {
+  const gs = [...new Set(['総合', ...GROUPS.map((g) => g.genre)])];
+  for (const g of gs) if (!isFresh(g)) { try { await getGenre(g); } catch {} }
+}, 1000);
+
+/* オフラインでも起動できるように */
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

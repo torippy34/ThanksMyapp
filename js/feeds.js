@@ -1,0 +1,167 @@
+// ニュース・記事本文・動画の取得（すべて端末内にキャッシュ）
+import { load, save, okUrl } from './util.js';
+
+const YH = (t) => `https://news.yahoo.co.jp/rss/topics/${t}.xml`;
+export const FEEDS = {
+  '総合': [YH('top-picks'), YH('domestic'), 'https://toyokeizai.net/list/feed/rss'],
+  'IT・テック': [YH('it'), 'https://www.gizmodo.jp/index.xml', 'https://gigazine.net/news/rss_2.0/'],
+  '経済': [YH('business'), 'https://toyokeizai.net/list/feed/rss'],
+  'エンタメ': [YH('entertainment'), 'https://realsound.jp/feed'],
+  'スポーツ': [YH('sports')],
+  'ゲーム': ['https://automaton-media.com/feed/', 'https://www.4gamer.net/rss/index.xml'],
+  'ライフ': ['https://www.lifehacker.jp/feed/index.xml', YH('science')],
+};
+export const GENRES = Object.keys(FEEDS);
+
+const PROXIES = [
+  (u) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  (u) => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(u),
+  (u) => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+];
+async function tfetch(url, ms = 12000) {
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(url, { signal: ac.signal }); if (!r.ok) throw new Error(r.status); return r; }
+  finally { clearTimeout(t); }
+}
+const viaProxy = (u) => Promise.any(PROXIES.map((p) => tfetch(p(u), 10000).then((r) => r.text()).then((t) => { if (!t || t.length < 200) throw 0; return t; })));
+const need = (p, f) => p.then((x) => { if (!f(x)) throw 0; return x; });
+
+const text = (h) => { try { return (new DOMParser().parseFromString(String(h || ''), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim(); } catch { return ''; } };
+const firstImg = (h) => (String(h || '').match(/<img[^>]+src=["']([^"']+)/i) || [])[1] || '';
+function source(t) {
+  t = String(t || '');
+  if (/yahoo/i.test(t)) return 'Yahoo!ニュース';
+  if (/gizmodo|ギズモード/i.test(t)) return 'ギズモード';
+  if (/lifehacker|ライフハッカー/i.test(t)) return 'ライフハッカー';
+  if (/東洋経済/.test(t)) return '東洋経済オンライン';
+  if (/gigazine/i.test(t)) return 'GIGAZINE';
+  return t.split(/[|｜:：\-–—]/)[0].trim().slice(0, 20) || 'ニュース';
+}
+function parseDate(s) { if (!s) return 0; let t = Date.parse(s); if (isNaN(t)) t = Date.parse(String(s).replace(' ', 'T') + 'Z'); return isNaN(t) ? 0 : t; }
+function norm(it, src) {
+  const e = it.enclosure || {}, el = okUrl(e.link || e.url);
+  const img = okUrl(it.thumbnail) || (el && /image|\.(jpe?g|png|webp)/i.test((e.type || '') + el) ? el : '') || okUrl(firstImg(it.content) || firstImg(it.description));
+  const link = okUrl(it.link);
+  const vid = (link.match(/[?&]v=([\w-]{11})/) || String(it.guid || '').match(/video:([\w-]{11})/) || [])[1] || '';
+  return { title: text(it.title), link, ts: parseDate(it.pubDate), desc: text(it.description || it.content).replace(/続きを読む.*$/, '').slice(0, 400), img, source: src, vid, author: text(it.author || '') };
+}
+function parseXml(x) {
+  const d = new DOMParser().parseFromString(x, 'text/xml');
+  const ft = d.querySelector('channel>title') || d.querySelector('feed>title');
+  const src = source(ft ? ft.textContent : '');
+  return [...d.querySelectorAll('item,entry')].slice(0, 15).map((e) => {
+    const g = (s) => { const n = e.getElementsByTagName(s)[0]; return n ? n.textContent : ''; };
+    const enc = e.getElementsByTagName('enclosure')[0];
+    const mt = e.getElementsByTagName('media:thumbnail')[0] || e.getElementsByTagName('media:content')[0];
+    const ln = e.getElementsByTagName('link')[0];
+    const vid = g('yt:videoId');
+    return norm({ title: g('title'), link: vid ? 'https://www.youtube.com/watch?v=' + vid : ln ? (ln.getAttribute('href') || ln.textContent) : '', pubDate: g('pubDate') || g('published') || g('updated'), description: g('description') || g('summary') || g('media:description'), content: g('content:encoded'), thumbnail: mt ? mt.getAttribute('url') : '', enclosure: enc ? { link: enc.getAttribute('url'), type: enc.getAttribute('type') } : null, author: g('name') }, src);
+  });
+}
+// RSS変換サービスと中継サービスを同時に試し、早い方を使う
+function getFeed(url) {
+  const a = tfetch('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(url), 8000).then((r) => r.json()).then((j) => {
+    if (j.status !== 'ok' || !Array.isArray(j.items) || !j.items.length) throw 0;
+    const src = source(j.feed && j.feed.title); return j.items.map((it) => norm(it, src));
+  });
+  const b = sleep(1200).then(() => viaProxy(url)).then((x) => { const v = parseXml(x); if (!v.length) throw 0; return v; });
+  return Promise.any([a, b]);
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const feedCache = load('feeds', {});
+const inflightG = {};
+export const isFresh = (g) => { const c = feedCache[g]; return !!(c && c.items.length && Date.now() - c.at < 10 * 60000); };
+export const cachedGenre = (g) => (feedCache[g] && feedCache[g].items) || [];
+export function getGenre(g, force) {
+  if (!force && isFresh(g)) return Promise.resolve(feedCache[g].items);
+  if (inflightG[g]) return inflightG[g];
+  return (inflightG[g] = (async () => {
+    const rs = await Promise.allSettled((FEEDS[g] || FEEDS['総合']).map(getFeed));
+    const seen = new Set(), items = [];
+    for (const r of rs) if (r.status === 'fulfilled') for (const it of r.value) if (it.title && !seen.has(it.title)) { seen.add(it.title); items.push(it); }
+    items.sort((a, b) => b.ts - a.ts);
+    if (!items.length) { if (feedCache[g]) return feedCache[g].items; throw new Error('empty'); }
+    feedCache[g] = { at: Date.now(), items: items.slice(0, 30) }; save('feeds', feedCache);
+    return feedCache[g].items;
+  })().finally(() => delete inflightG[g]));
+}
+
+/* ---------- 記事本文 ---------- */
+const NG = /Copyright|無断転載|©|Cookie|cookie|ログイン|利用規約|プライバシー|ブックマーク|シェアする|この記事について|関連記事|コメントを書く|広告/;
+async function jina(u) {
+  const t = await (await tfetch('https://r.jina.ai/' + u, 25000)).text();
+  const i = t.indexOf('Markdown Content:'); const body = i >= 0 ? t.slice(i + 17) : t;
+  const lines = body.split('\n').map((l) => l.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^[#>*\-+\d.\s]+(?=\S)/, '').replace(/[*_`]/g, '').trim())
+    .filter((l) => l.length >= 30 && !NG.test(l) && (l.match(/\|/g) || []).length < 2 && !/^https?:/.test(l));
+  const links = [...body.matchAll(/\((https:\/\/news\.yahoo\.co\.jp\/articles\/[^)\s]+)\)/g)].map((m) => m[1]);
+  const img = (t.match(/!\[[^\]]*\]\((https:\/\/[^)\s]+\.(?:jpe?g|png|webp)[^)\s]*)\)/i) || [])[1] || '';
+  return { ps: [...new Set(lines)].slice(0, 12), links, img };
+}
+async function fromHtml(u) {
+  const h = await viaProxy(u); const d = new DOMParser().parseFromString(h, 'text/html');
+  const meta = (p) => { const m = d.querySelector(`meta[property="${p}"]`) || d.querySelector(`meta[name="${p}"]`); return m ? m.getAttribute('content') || '' : ''; };
+  const ps = [...d.querySelectorAll('article p, main p, p')].map((p) => p.textContent.replace(/\s+/g, ' ').trim()).filter((t) => t.length >= 30 && !NG.test(t));
+  const links = [...d.querySelectorAll('a[href*="news.yahoo.co.jp/articles/"]')].map((a) => a.href);
+  return { img: okUrl(meta('og:image')), desc: text(meta('og:description')), ps: [...new Set(ps)].slice(0, 12), links };
+}
+async function extract(u) {
+  const isPick = /news\.yahoo\.co\.jp\/pickup\//.test(u);
+  const ok1 = (x) => (isPick ? (x.links && x.links.length) || x.ps.length >= 3 : x.ps.length >= 2);
+  const first = await Promise.any([need(jina(u), ok1), need(fromHtml(u), ok1)]).catch(() => ({ ps: [], links: [] }));
+  const r = { ps: first.ps || [], img: okUrl(first.img), desc: first.desc || '' };
+  const l = first.links && first.links[0];
+  if (isPick && l) {
+    const a = await Promise.any([need(jina(l), (x) => x.ps.length >= 2), need(fromHtml(l), (x) => x.ps.length >= 2)]).catch(() => null);
+    if (a && a.ps.length > r.ps.length) { r.desc = r.desc || r.ps[0] || ''; r.ps = a.ps; r.img = r.img || okUrl(a.img); }
+  }
+  return r;
+}
+const art = load('articles', {});
+for (const k of Object.keys(art)) if (Date.now() - art[k].at > 86400000) delete art[k];
+const inflightA = {};
+export const cachedArticle = (u) => art[u];
+export function getArticle(u) {
+  if (art[u]) return Promise.resolve(art[u]);
+  if (inflightA[u]) return inflightA[u];
+  return (inflightA[u] = extract(u).then((r) => {
+    if (r.ps.length) { art[u] = { ...r, at: Date.now() }; const ks = Object.keys(art); if (ks.length > 60) for (const k of ks.slice(0, ks.length - 60)) delete art[k]; save('articles', art); }
+    return r;
+  }).finally(() => delete inflightA[u]));
+}
+// 先読み：同時2件まで、少し間隔をあけて
+const pq = []; let running = 0;
+export function prefetch(items, n = 5) {
+  for (const it of (items || []).slice(0, n)) if (it.link && !art[it.link] && !pq.includes(it.link)) pq.push(it.link);
+  pump();
+}
+function pump() {
+  while (running < 2 && pq.length) {
+    const u = pq.shift(); running++;
+    getArticle(u).catch(() => {}).finally(() => { running--; setTimeout(pump, 500); });
+  }
+}
+
+/* ---------- 動画（YouTubeチャンネルの新着） ---------- */
+export let channels = load('channels', [{ id: 'UCGCZAYq5Xxojl_tSXcVJhiQ', name: 'ANNnewsCH' }]);
+export const saveChannels = (c) => { channels = c; save('channels', c); vcache = { at: 0, items: [] }; };
+let vcache = load('videos', { at: 0, items: [] });
+export async function getVideos(force) {
+  if (!force && Date.now() - vcache.at < 15 * 60000 && vcache.items.length) return vcache.items;
+  const rs = await Promise.allSettled(channels.map((c) => getFeed('https://www.youtube.com/feeds/videos.xml?channel_id=' + c.id).then((v) => v.map((x) => ({ ...x, source: c.name })))));
+  const items = rs.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).filter((v) => v.vid).sort((a, b) => b.ts - a.ts).slice(0, 40);
+  if (!items.length && vcache.items.length) return vcache.items;
+  vcache = { at: Date.now(), items }; save('videos', vcache); return items;
+}
+export async function resolveChannel(s) {
+  s = s.trim(); let id = (s.match(/(UC[\w-]{22})/) || [])[1]; let name = '';
+  const h = (s.match(/@([\w.\-]+)/) || [])[1];
+  if (!id && h) {
+    const html = await viaProxy('https://www.youtube.com/@' + h);
+    id = (html.match(/"channelId":"(UC[\w-]{22})"/) || html.match(/channel\/(UC[\w-]{22})/) || [])[1];
+    name = (html.match(/<meta property="og:title" content="([^"]+)"/) || [])[1] || '@' + h;
+  }
+  if (!id) throw new Error('notfound');
+  if (!name) { try { const v = await getFeed('https://www.youtube.com/feeds/videos.xml?channel_id=' + id); name = (v[0] && v[0].author) || 'チャンネル'; } catch { name = 'チャンネル'; } }
+  return { id, name: text(name) };
+}
