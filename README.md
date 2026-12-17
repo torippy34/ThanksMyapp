@@ -1,4 +1,4 @@
-# TaskBoard
+# Tasklane
 
 iPhoneのホーム画面から使う、業務アプリ風の個人用Webアプリです。GitHub Pagesで公開しています。
 
