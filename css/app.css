@@ -324,7 +324,7 @@ svg{display:block;flex:none}
 .nextup b{display:block;font-size:16px;font-weight:600;color:var(--ink);margin-top:1px}
 .nextup span span{display:block;font-size:13px;color:var(--ink-3)}
 .nextnone{margin:0 32px 12px;font-size:13px;color:var(--ink-3)}
-.week{margin:0 8px;background:var(--surface);border-radius:var(--r-l);overflow:clip;box-shadow:0 1px 2px rgba(15,23,40,.04)}
+.week{touch-action:pan-y;will-change:transform;margin:0 8px;background:var(--surface);border-radius:var(--r-l);overflow:clip;box-shadow:0 1px 2px rgba(15,23,40,.04)}
 .wh{position:sticky;top:calc(var(--st) + 44px);z-index:6;display:grid;grid-template-columns:36px repeat(7,minmax(0,1fr));padding:6px 0 6px;background:var(--glass-strong);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:0 .5px 0 var(--sep)}
 .dh{display:flex;flex-direction:column;align-items:center;gap:1px}
 .dh small{font-size:11px;color:var(--ink-3);font-weight:500}

@@ -116,9 +116,45 @@ export function focusEvent(id) {
   setTimeout(() => showEvent(id), 350);
 }
 
+// 週の切り替え（スライドのアニメーション付き）
+let sliding = false;
+function slideWeek(dir, fromX = 0) {
+  if (sliding) return; sliding = true;
+  const wk = document.querySelector('#v-calendar .week'), W = wk.offsetWidth;
+  wk.style.transition = 'transform .2s cubic-bezier(.4,0,1,1),opacity .2s';
+  wk.style.transform = `translate3d(${-dir * W}px,0,0)`; wk.style.opacity = '.3';
+  setTimeout(() => {
+    offset += dir; render();
+    wk.style.transition = 'none'; wk.style.transform = `translate3d(${dir * W * 0.6}px,0,0)`;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      wk.style.transition = 'transform .32s cubic-bezier(.2,.8,.2,1),opacity .32s';
+      wk.style.transform = ''; wk.style.opacity = '';
+      setTimeout(() => { wk.style.transition = ''; sliding = false; }, 340);
+    }));
+  }, 200);
+}
+function initSwipe() {
+  const wk = document.querySelector('#v-calendar .week');
+  let sx = 0, sy = 0, dx = 0, mode = '';
+  wk.addEventListener('touchstart', (e) => { if (sliding) return; const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; mode = ''; }, { passive: true });
+  wk.addEventListener('touchmove', (e) => {
+    if (sliding) return; const t = e.touches[0], mx = t.clientX - sx, my = t.clientY - sy;
+    if (!mode) { if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my) * 1.2) mode = 'h'; else if (Math.abs(my) > 10) mode = 'v'; }
+    if (mode !== 'h') return;
+    e.preventDefault(); dx = mx;
+    wk.style.transition = 'none'; wk.style.transform = `translate3d(${dx * 0.85}px,0,0)`;
+  }, { passive: false });
+  const end = () => {
+    if (mode !== 'h') return; mode = '';
+    if (Math.abs(dx) > Math.min(80, wk.offsetWidth * 0.2)) slideWeek(dx < 0 ? 1 : -1, dx);
+    else { wk.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1)'; wk.style.transform = ''; }
+  };
+  wk.addEventListener('touchend', end); wk.addEventListener('touchcancel', end);
+}
 export function initCalendar() {
-  $('calPrev').addEventListener('click', () => { offset--; render(); });
-  $('calNext2').addEventListener('click', () => { offset++; render(); });
+  initSwipe();
+  $('calPrev').addEventListener('click', () => slideWeek(-1));
+  $('calNext2').addEventListener('click', () => slideWeek(1));
   $('calToday').addEventListener('click', () => { offset = 0; render(); scrollToNow(); });
   $('v-calendar').addEventListener('click', (e) => { const b = e.target.closest('[data-ev]'); if (b) showEvent(b.dataset.ev); });
   $('evBody').addEventListener('click', (ev) => {
