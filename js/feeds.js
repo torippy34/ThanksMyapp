@@ -102,6 +102,20 @@ function source(t) {
   return t.split(/[|｜:：\-–—]/)[0].trim().slice(0, 20) || 'ニュース';
 }
 function parseDate(s) { if (!s) return 0; let t = Date.parse(s); if (isNaN(t)) t = Date.parse(String(s).replace(' ', 'T') + 'Z'); return isNaN(t) ? 0 : t; }
+// Google ニュースのリンクは転送ページなので、元記事の住所を探してから読む
+const G_TITLE = load('gtitle', {});
+async function resolveGoogle(u) {
+  // 古い形式：住所がそのまま埋め込まれている
+  try { const id = u.split('/articles/')[1].split('?')[0]; const raw = atob(id.replace(/-/g, '+').replace(/_/g, '/')); const m = raw.match(/https?:\/\/[\x21-\x7e]+/); if (m && !/google\.com/.test(m[0])) return m[0].replace(/[\x00-\x1f].*$/, ''); } catch {}
+  // 新しい形式：同じ見出しを Bing ニュースで探す
+  const t = G_TITLE[u]; if (!t) return '';
+  try {
+    const its = await getFeed(`https://www.bing.com/news/search?q=${encodeURIComponent(t.slice(0, 60))}&format=rss&setlang=ja&cc=JP`);
+    const key = t.replace(/[\s「」『』、。・!！?？]/g, '').slice(0, 14);
+    const hit = its.find((x) => x.link && x.title.replace(/[\s「」『』、。・!！?？]/g, '').includes(key)) || its[0];
+    return hit ? hit.link : '';
+  } catch { return ''; }
+}
 function norm(it, src) {
   const e = it.enclosure || {}, el = okUrl(e.link || e.url);
   const img = okUrl(it.thumbnail) || (el && /image|\.(jpe?g|png|webp)/i.test((e.type || '') + el) ? el : '') || okUrl(firstImg(it.content) || firstImg(it.description));
@@ -113,6 +127,7 @@ function norm(it, src) {
   const vid = (link.match(/[?&]v=([\w-]{11})/) || String(it.guid || '').match(/video:([\w-]{11})/) || [])[1] || '';
   let title = text(it.title);
   if (/google/i.test(src)) { const m = title.match(/^(.*)\s+-\s+([^-]{2,30})$/); if (m) { title = m[1]; src = m[2]; } }
+  if (/news\.google\.com/.test(link)) G_TITLE[link] = title;
   if (/bing/i.test(src)) src = text(it.source || it.author || '') || 'ニュース';
   return { title, link, ts: parseDate(it.pubDate), desc: text(it.description || it.content).replace(/続きを読む.*$/, '').slice(0, 400), img, source: src, vid, author: text(it.author || '') };
 }
@@ -192,13 +207,23 @@ async function jina(u) {
 async function fromHtml(u) {
   const h = await viaProxy(u); const d = new DOMParser().parseFromString(h, 'text/html');
   const meta = (p) => { const m = d.querySelector(`meta[property="${p}"]`) || d.querySelector(`meta[name="${p}"]`); return m ? m.getAttribute('content') || '' : ''; };
-  const ps = [...d.querySelectorAll('article p, main p, p')].map((p) => p.textContent.replace(/\s+/g, ' ').trim()).filter((t) => t.length >= 30 && !NG.test(t));
+  // 1) 構造化データの articleBody  2) 本文らしい要素の段落  3) ページ全体の段落
+  let ld = '';
+  for (const s of d.querySelectorAll('script[type="application/ld+json"]')) { try { const walk = (o) => { if (!o || ld) return; if (Array.isArray(o)) return o.forEach(walk); if (typeof o === 'object') { if (typeof o.articleBody === 'string' && o.articleBody.length > 40) ld = o.articleBody; else Object.values(o).forEach(walk); } }; walk(JSON.parse(s.textContent)); } catch {} }
+  const clean = (t) => t.replace(/\s+/g, ' ').trim();
+  const pick = (sel) => [...d.querySelectorAll(sel)].map((p) => clean(p.textContent)).filter((t) => t.length >= 24 && !NG.test(t));
+  let ps = ld ? ld.split(/\n+|(?<=。)\s*(?=\S)/).map(clean).filter((t) => t.length >= 2) : [];
+  if (ps.length < 2) ps = pick('[itemprop="articleBody"] p, .article-body p, .articleBody p, .article_body p, .entry-content p, .post-content p, .news-body p, .main-text p');
+  if (ps.length < 2) ps = pick('article p, main p, p');
+  // 段落タグを使わないサイト：本文の箱の文章を句点で区切る
+  if (ps.length < 2) { const box = d.querySelector('[itemprop="articleBody"], .article-body, .articleBody, article'); if (box) ps = clean(box.textContent).split(/(?<=。)/).map(clean).filter((t) => t.length >= 24 && !NG.test(t)); }
   const links = [...d.querySelectorAll('a[href*="news.yahoo.co.jp/articles/"]')].map((a) => a.href);
   const root = d.querySelector('article') || d.querySelector('main') || d.body;
   const imgs = goodImgs([...root.querySelectorAll('img')].filter((im) => !(+im.getAttribute('width') && +im.getAttribute('width') < 200)).map((im) => { const s = im.getAttribute('data-src') || im.getAttribute('src') || ''; try { return new URL(s, u).href; } catch { return ''; } }));
   return { imgs, img: okUrl(meta('og:image')), desc: text(meta('og:description')), ps: [...new Set(ps)].slice(0, 12), links };
 }
 async function extract(u) {
+  if (/news\.google\.com/.test(u)) { const real = await resolveGoogle(u); if (real) u = real; }
   const isPick = /news\.yahoo\.co\.jp\/pickup\//.test(u);
   const ok1 = (x) => (isPick ? (x.links && x.links.length) || x.ps.length >= 3 : x.ps.length >= 2);
   const first = await Promise.any([need(jina(u), ok1), need(fromHtml(u), ok1)]).catch(() => ({ ps: [], links: [] }));
@@ -214,10 +239,14 @@ const art = load('articles', {});
 for (const k of Object.keys(art)) if (Date.now() - art[k].at > 86400000) delete art[k];
 const inflightA = {};
 export const cachedArticle = (u) => art[u];
+// 本文が取れなかった記事の配信元（設定画面で確認できる）
+export const failLog = () => load('artfail', []);
+function logFail(u) { let h = ''; try { h = new URL(u).hostname.replace(/^www\./, ''); } catch {} const a = failLog().filter((x) => x.u !== u); a.unshift({ u, h, at: Date.now() }); save('artfail', a.slice(0, 15)); save('gtitle', Object.fromEntries(Object.entries(G_TITLE).slice(-200))); }
 export function getArticle(u) {
   if (art[u]) return Promise.resolve(art[u]);
   if (inflightA[u]) return inflightA[u];
   return (inflightA[u] = extract(u).then((r) => {
+    if (!r.ps.length) logFail(u);
     if (r.ps.length) { art[u] = { ...r, at: Date.now() }; const ks = Object.keys(art); if (ks.length > 60) for (const k of ks.slice(0, ks.length - 60)) delete art[k]; save('articles', art); }
     return r;
   }).finally(() => delete inflightA[u]));

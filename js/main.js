@@ -3,7 +3,7 @@ import { $, load, save, settings, saveSettings, hm } from './util.js';
 import { initTabs, initPanels, initSheets, initBanner, openSheet, closeSheets, toast } from './ui.js';
 import { getGenre, isFresh } from './feeds.js';
 import { CAST, person } from './people.js';
-import { getKeyword } from './feeds.js';
+import { getKeyword, failLog } from './feeds.js';
 import { esc } from './util.js';
 import { initReader } from './reader.js';
 import { initChat, renderList, talkNow, resetChat } from './chat.js';
@@ -38,7 +38,12 @@ $('openSettings').addEventListener('click', () => {
 });
 sw.addEventListener('click', () => { settings.auto = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', String(settings.auto)); saveSettings(); });
 /* 好きなキーワード */
+function renderFails() {
+  const a = failLog();
+  $('failList').innerHTML = a.length ? a.map((x) => `<li><div class="cell" style="grid-template-columns:minmax(0,1fr) auto"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.h || x.u)}</span><small style="color:var(--ink-3)">${new Date(x.at).getMonth() + 1}/${new Date(x.at).getDate()}</small></div></li>`).join('') : '<li class="empty" style="padding:16px">ありません</li>';
+}
 function renderKw() {
+  renderFails();
   $('kwList').innerHTML = (settings.keywords || []).map((x, i) => `<li class="kwrow"><b>${esc(x.k)}</b><small>${esc(person(x.p).n)}</small><button class="del" data-kw="${i}">削除</button></li>`).join('') || '<li class="kwrow"><small>まだありません</small></li>';
 }
 $('kwWho').innerHTML = CAST.map((c) => `<option value="${c.id}">${esc(c.s)}（${esc(c.beatLabel.replace('担当', ''))}）</option>`).join('');

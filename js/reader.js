@@ -70,14 +70,14 @@ function memoHtml(n, x, state) {
 ${points.length ? `<h3>要点</h3><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
 ${all.length ? `<h3>詳細</h3>${all.map((p) => `<p>${esc(p)}</p>`).join('')}` : ''}
 ${state === 'done' ? figs(n, x, img) : ''}
-${state === 'loading' ? '<p class="loading"><span class="spin"></span>資料を読み込んでいます</p><div class="skel"><i></i><i></i><i class="s"></i></div>' : ''}${state === 'fail' ? '<div class="retry">本文を読み込めませんでした。<br><button class="btn sec" data-retry style="margin-top:12px">もう一度読み込む</button></div>' : ''}${state === 'done' && n.link ? `<p class="foot">参照元：${esc(n.source)}　<a href="${esc(n.link)}" target="_blank" rel="noopener">原文</a></p>` : ''}</article></div>`;
+${state === 'loading' ? '<p class="loading"><span class="spin"></span>資料を読み込んでいます</p><div class="skel"><i></i><i></i><i class="s"></i></div>' : ''}${state === 'partial' ? '<div class="retry">この配信元は本文を取得できなかったため、概要のみ表示しています。<br><button class="btn sec" data-retry style="margin-top:12px">もう一度読み込む</button></div>' : ''}${state === 'fail' ? '<div class="retry">本文を読み込めませんでした。<br><button class="btn sec" data-retry style="margin-top:12px">もう一度読み込む</button></div>' : ''}${(state === 'done' || state === 'partial') && n.link ? `<p class="foot">参照元：${esc(n.source)}　<a href="${esc(n.link)}" target="_blank" rel="noopener">原文</a></p>` : ''}</article></div>`;
 }
 function articleHtml(n, x, state) {
   if (settings.memoView !== false) return memoHtml(n, x, state);
   const img = settings.hideImg ? '' : (x && x.img) || n.img;
   const lead = (x && x.desc) || n.desc;
   const ps = (x && x.ps) || [];
-  return `<div class="rpad"><article class="article">${img ? `<div class="img"${bg(img)}></div>` : ''}<p class="kick">${esc(n.source)}${n.ts ? '・' + ago(n.ts) : ''}</p><h2>${esc(n.title)}</h2>${lead && !ps.includes(lead) ? `<p class="lead">${esc(lead)}</p>` : ''}${ps.map((p) => `<p>${esc(p)}</p>`).join('')}${state === 'loading' ? '<p class="loading"><span class="spin"></span>本文を読み込んでいます</p><div class="skel"><i></i><i></i><i class="s"></i></div>' : ''}${state === 'fail' ? '<div class="retry">本文を読み込めませんでした。<br><button class="btn sec" data-retry style="margin-top:12px">もう一度読み込む</button></div>' : ''}${state === 'done' && n.link ? `<p class="foot">出典：${esc(n.source)}　<a href="${esc(n.link)}" target="_blank" rel="noopener">元の記事</a></p>` : ''}</article></div>`;
+  return `<div class="rpad"><article class="article">${img ? `<div class="img"${bg(img)}></div>` : ''}<p class="kick">${esc(n.source)}${n.ts ? '・' + ago(n.ts) : ''}</p><h2>${esc(n.title)}</h2>${lead && !ps.includes(lead) ? `<p class="lead">${esc(lead)}</p>` : ''}${ps.map((p) => `<p>${esc(p)}</p>`).join('')}${state === 'loading' ? '<p class="loading"><span class="spin"></span>本文を読み込んでいます</p><div class="skel"><i></i><i></i><i class="s"></i></div>' : ''}${state === 'partial' ? '<div class="retry">この配信元は本文を取得できなかったため、概要のみ表示しています。<br><button class="btn sec" data-retry style="margin-top:12px">もう一度読み込む</button></div>' : ''}${state === 'fail' ? '<div class="retry">本文を読み込めませんでした。<br><button class="btn sec" data-retry style="margin-top:12px">もう一度読み込む</button></div>' : ''}${(state === 'done' || state === 'partial') && n.link ? `<p class="foot">出典：${esc(n.source)}　<a href="${esc(n.link)}" target="_blank" rel="noopener">元の記事</a></p>` : ''}</article></div>`;
 }
 async function rArticle(v) {
   const n = v.item; head(settings.memoView !== false ? '調査メモ' : n.source || '記事', n.ts ? ago(n.ts) : '', isSaved(n.link, n.title) ? '保存済み' : 'あとで読む');
@@ -89,7 +89,7 @@ async function rArticle(v) {
   const t = ++tok; let x = { ps: [] };
   try { x = await getArticle(n.link); } catch {}
   if (t !== tok) return;
-  body().innerHTML = articleHtml(n, x, x.ps.length ? 'done' : 'fail');
+  body().innerHTML = articleHtml(n, x, x.ps.length ? 'done' : (x.desc || n.desc) ? 'partial' : 'fail');
 }
 
 /* ---------- 動画 ---------- */
