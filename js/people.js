@@ -37,15 +37,15 @@ export const GROUPS = [
   { id: 'g-pr', n: '広報チーム', icon: 'sparkle', t: 3, members: ['shiraishi', 'morikawa', 'hayase', 'ono', 'takahashi'], pj: '広報チーム',
     work: ['プレスリリースの作成', 'CMタレントの選定', '取材対応の準備', 'ブランドムービーの企画'], docs: ['プレスリリース案', 'タレント候補リスト', '取材想定問答'] },
   // テーマ別のニュース共有グループ（ニュース中心で回す）
-  { id: 'g-desk', n: 'ニュースデスク', icon: 'bell', t: 5, members: ['fujisaki', 'sasaki', 'matsuda', 'takahashi'], pj: 'ニュースデスク', newsOnly: true,
+  { id: 'g-desk', n: 'リスク管理室', icon: 'bell', t: 5, members: ['fujisaki', 'sasaki', 'matsuda', 'takahashi'], pj: 'リスク管理', newsOnly: true,
     work: ['リスク情報の整理', '週次ニュースまとめ'], docs: ['リスク情報一覧', '週次ニュースまとめ'] },
-  { id: 'g-ent', n: 'エンタメ・SNS', icon: 'play', t: 2, members: ['hayase', 'morikawa', 'nishimura', 'miyashita'], pj: 'エンタメ・SNS', newsOnly: true,
+  { id: 'g-ent', n: 'デジタル推進課', icon: 'play', t: 2, members: ['hayase', 'morikawa', 'nishimura', 'miyashita'], pj: 'デジタル施策', newsOnly: true,
     work: ['話題作のリスト更新', 'バズ投稿の分析'], docs: ['話題作リスト', 'バズ投稿まとめ'] },
-  { id: 'g-style', n: 'ファッション・コスメ', icon: 'star', t: 4, members: ['mizuno', 'ichinose', 'akiyama', 'sakurai'], pj: 'ファッション・コスメ', newsOnly: true,
+  { id: 'g-style', n: 'ブランド企画課', icon: 'star', t: 4, members: ['mizuno', 'ichinose', 'akiyama', 'sakurai'], pj: 'ブランド企画', newsOnly: true,
     work: ['シーズントレンドの整理', '撮影スタイリング案'], docs: ['トレンドボード', 'スタイリング案'] },
-  { id: 'g-music', n: '音楽・タレント', icon: 'person', t: 3, members: ['ono', 'shiraishi'], pj: '音楽・タレント', newsOnly: true,
+  { id: 'g-music', n: 'プロモーション課', icon: 'person', t: 3, members: ['ono', 'shiraishi'], pj: 'プロモーション', newsOnly: true,
     work: ['タイアップ候補の整理', 'タレント候補の更新'], docs: ['タイアップ候補リスト', 'タレント候補リスト'] },
-  { id: 'g-money', n: 'お金・AI', icon: 'building', t: 7, members: ['nakamura', 'onodera'], pj: 'お金・AI', newsOnly: true,
+  { id: 'g-money', n: '経営企画室', icon: 'building', t: 7, members: ['nakamura', 'onodera'], pj: '経営企画', newsOnly: true,
     work: ['制度改正の影響整理', 'AI活用ルールの見直し'], docs: ['制度改正メモ', 'AI利用ガイドライン'] },
 ];
 // 写真が読み込めないときはイラストで代用
