@@ -67,7 +67,19 @@ export function closePanel(id, silent) {
 export function closeAllPanels(silent) { while (stack.length) closePanel(stack[stack.length - 1].id, silent); }
 // パネル内に独自の「戻る」（記事→一覧など）がある場合は先にそちらを使う
 function goBack(p) { if (p._back && p._back()) return; closePanel(p.id); }
+// 戻るスワイプ中だけ、下の画面を見せる
+function peek(p, on) { const i = stack.indexOf(p); const below = i > 0 ? stack[i - 1] : $('app'); below.classList.toggle('peek', on); if (!on) setTimeout(() => below.classList.remove('peek'), 0); }
+// キーボードが出たとき、パネルを見えている範囲に合わせる（下の一覧が透けたり、入力欄が隠れたりしないように）
+function fitViewport() {
+  const vv = window.visualViewport; if (!vv) return;
+  const set = () => {
+    const r = document.documentElement.style;
+    r.setProperty('--vvh', vv.height + 'px'); r.setProperty('--vvt', vv.offsetTop + 'px');
+  };
+  vv.addEventListener('resize', set); vv.addEventListener('scroll', set); set();
+}
 export function initPanels() {
+  fitViewport();
   document.querySelectorAll('.panel').forEach((p) => {
     p.querySelector('[data-back]').addEventListener('click', () => goBack(p));
     // 左端からのスワイプで戻る
@@ -79,12 +91,12 @@ export function initPanels() {
     p.addEventListener('touchmove', (e) => {
       if (!on) return; const t = e.touches[0];
       const mx = t.clientX - sx, my = t.clientY - sy;
-      if (!locked) { if (Math.abs(my) > Math.abs(mx) && Math.abs(my) > 8) { on = false; return; } if (mx > 8) { locked = true; p.classList.add('drag'); } else return; }
+      if (!locked) { if (Math.abs(my) > Math.abs(mx) && Math.abs(my) > 8) { on = false; return; } if (mx > 8) { locked = true; p.classList.add('drag'); peek(p, true); } else return; }
       dx = Math.max(0, mx); p.style.transform = `translate3d(${dx}px,0,0)`;
     }, { passive: true });
     p.addEventListener('touchend', () => {
       if (!on) return; on = false; p.classList.remove('drag'); p.style.transform = '';
-      if (locked && dx > Math.min(120, innerWidth * 0.3)) goBack(p);
+      if (locked && dx > Math.min(120, innerWidth * 0.3)) goBack(p); else if (locked) peek(p, false);
     });
   });
   document.addEventListener('keydown', (e) => {

@@ -486,3 +486,8 @@ html{touch-action:manipulation}
 .figs figure{margin:0 0 14px}
 .figs img{display:block;width:100%;height:auto;border-radius:8px;background:var(--fill-2);border:.5px solid var(--sep)}
 .figs figcaption{font-size:12px;color:var(--ink-3);margin-top:6px}
+
+/* パネルを開いている間は、下の画面を描かない（キーボード表示時に透けないように）。戻るスワイプ中だけ見せる */
+#app.under,.panel.under{visibility:hidden;transition:transform var(--dur) var(--ease),filter var(--dur) var(--ease),visibility 0s linear var(--dur)}
+#app.under.peek,.panel.under.peek{visibility:visible;transition:none}
+.panel{top:var(--vvt,0);bottom:auto;height:var(--vvh,100%)}
