@@ -2,7 +2,7 @@
 import { $, load, save } from './util.js';
 
 /* ---------- タブ ---------- */
-export const VIEWS = ['chat', 'mail', 'task', 'memo'];
+export const VIEWS = ['chat', 'mail', 'calendar', 'task', 'memo'];
 const tabListeners = [];
 export const onTab = (fn) => tabListeners.push(fn);
 export let currentTab = 'chat';

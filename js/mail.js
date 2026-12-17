@@ -4,14 +4,25 @@ import { CAST, GROUPS, senderAvatar } from './people.js';
 import { cachedGenre } from './feeds.js';
 import { openPanel, closePanel, setBadge, banner, toast } from './ui.js';
 import { openArticle } from './reader.js';
+import { addEvent, at, nextWorkday, focusEvent, evLabel } from './calendar.js';
 
 const D = 'example.co.jp';
-const PJ = ['新規事業検討', 'Webリニューアル', 'マーケティング定例', '業界動向共有'];
+const PJ = ['新規事業検討', 'Webリニューアル', 'マーケティング部', '広報チーム', '業界動向共有'];
 const sig = (dept, name, ext) => `\n\n――――――――――――\n${dept} ${name}\n内線 ${ext}`;
 const T = [
-  { w: 3, f: (r, ts) => { const p = (a) => a[Math.floor(r() * a.length)]; const pj = p(PJ), d = new Date(ts + 86400000 * (1 + Math.floor(r() * 5))), tm = p(['10:00', '11:00', '13:30', '15:00', '16:30']), org = p(CAST), oth = p(CAST.filter((x) => x !== org));
+  { w: 4, f: (r, ts) => { const p = (a) => a[Math.floor(r() * a.length)]; const pj = p(PJ), tm = p(['10:00', '11:00', '13:30', '14:00', '15:00', '16:30']), org = p(CAST), oth = p(CAST.filter((x) => x !== org)), place = p(['会議室A（5F）', '会議室C（7F）', 'オンライン（Teams）']), mins = p([30, 60, 60, 90]);
+    let d = new Date(ts); for (let k = Math.floor(r() * 4); k > 0; k--) d = nextWorkday(d);
+    if (at(d, tm) < ts + 3600000 || d.getDay() % 6 === 0) d = nextWorkday(d); // 当日は届いた時刻より後だけ
+    const start = at(d, tm), end = start + mins * 60000, et = new Date(end);
     return { from: '予定表', addr: 'calendar@' + D, kind: 'cal', tag: '会議', sub: `招待：${pj} 打ち合わせ（${d.getMonth() + 1}/${d.getDate()} ${tm}）`,
-      body: `${org.n}さんから会議の招待が届いています。\n\n件名　${pj} 打ち合わせ\n日時　${dateJa(d)} ${tm}〜（60分）\n場所　${p(['会議室A（5F）', '会議室C（7F）', 'オンライン（Teams）'])}\n主催　${org.n}\n参加　${org.n}、${oth.n}、${settings.me}\n\n議題\n・前回の宿題事項の確認\n・進捗状況の共有\n・今後のスケジュール\n\n出欠のご回答をお願いいたします。` }; } },
+      event: { title: `${pj} 打ち合わせ`, start, end, place, org: org.n, members: [org.n, oth.n, settings.me], tone: org.t },
+      body: `${org.n}さんから会議の招待が届いています。\n\n件名　${pj} 打ち合わせ\n日時　${dateJa(d)} ${tm}〜${hm(et)}（${mins}分）\n場所　${place}\n主催　${org.n}\n参加　${org.n}、${oth.n}、${settings.me}\n\n議題\n・前回の宿題事項の確認\n・進捗状況の共有\n・今後のスケジュール\n\n出欠のご回答をお願いいたします。` }; } },
+  { w: 2, f: (r, ts) => { const p = (a) => a[Math.floor(r() * a.length)]; const co = p(['株式会社アオバ商事', '東邦ロジテック株式会社', '株式会社サクラデザイン', '株式会社ミナトシステムズ']), nm = p(['小林', '加藤', '吉田', '松本', '井上']), tm = p(['10:30', '13:00', '15:30', '17:00']);
+    let d = new Date(ts); for (let k = 1 + Math.floor(r() * 4); k > 0; k--) d = nextWorkday(d);
+    const start = at(d, tm);
+    return { from: `${co} ${nm}`, addr: `${nm === '小林' ? 'kobayashi' : nm === '加藤' ? 'kato' : nm === '吉田' ? 'yoshida' : nm === '松本' ? 'matsumoto' : 'inoue'}@${hash(co) % 900 + 100}.example.jp`, kind: 'org', tag: '日程調整', sub: `【日程のご相談】${dateJa(d)} ${tm}〜のお打ち合わせについて`,
+      event: { title: `${co.replace(/株式会社/g, '')}様 打ち合わせ（仮）`, start, end: start + 3600000, place: p(['先方オフィス', 'オンライン（Zoom）', '弊社 会議室B（5F）']), org: `${co} ${nm}様`, members: [`${co} ${nm}様`, settings.me], tone: 7, tentative: true },
+      body: `${settings.me}様\n\nいつも大変お世話になっております。${co}の${nm}でございます。\n\n先日お話しいたしました件につきまして、一度お打ち合わせのお時間をいただけますと幸いです。\n下記の日程はいかがでしょうか。\n\n候補日時　${dateJa(d)} ${tm}〜（60分程度）\n\nご都合が合わない場合は、別の候補をお知らせいただけますと幸いです。\n何卒よろしくお願い申し上げます。\n\n${co}\n${nm}` }; } },
   { w: 2, f: (r) => { const p = (a) => a[Math.floor(r() * a.length)]; const no = 10000 + Math.floor(r() * 89999), amt = (Math.floor(r() * 40) + 3) * 370, x = p(CAST);
     return { from: '経理部 中村 健太', addr: 'nakamura@' + D, kind: 'person', tag: '要対応', warn: true, sub: `【要対応】経費精算の承認依頼（EX-${no}）`,
       body: `${settings.me}さん\n\nお疲れさまです。経理部の中村です。\n下記の経費精算について、承認のお手続きをお願いいたします。\n\n申請者　${x.n}（${x.role}）\n内容　　${p(['交通費（客先訪問）', '書籍購入費', '会議費（打ち合わせ時の飲料）', '出張旅費'])}\n金額　　${amt.toLocaleString()}円\n期限　　今週金曜日\n\nワークフローシステムよりご対応ください。\nよろしくお願いいたします。` + sig('経理部', '中村 健太', 2100 + Math.floor(r() * 80)) }; } },
@@ -47,7 +58,9 @@ function make(id, ts) {
   const r = rng(hash(id)), tot = T.reduce((a, t) => a + t.w, 0); let x = r() * tot, t = T[0];
   for (const m of T) { if ((x -= m.w) < 0) { t = m; break; } }
   if (id.endsWith('-1')) t = NEWSLETTER; // 毎朝2通目はニュースレター
-  return { id, ts, u: true, s: false, files: [], items: [], ...t.f(r, ts) };
+  const m = { id, ts, u: true, s: false, files: [], items: [], ...t.f(r, ts) };
+  if (m.event) { m.event.id = 'mail-' + id; m.event.src = 'mail'; m.event.mailId = id; }
+  return m;
 }
 function fillNewsletter(m) {
   if (!m.newsletter || (m.items && m.items.length)) return;
@@ -61,7 +74,7 @@ export function deliver() {
   slots(now).forEach((t, i) => {
     if (t > nm) return; const id = dayKey(now) + '-' + i; if (have.has(id) || deleted.has(id)) return;
     const ts = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(t / 60), t % 60).getTime();
-    const m = make(id, ts); fillNewsletter(m); if (first && Date.now() - ts > 90 * 60000) m.u = false;
+    const m = make(id, ts); fillNewsletter(m); if (m.event) addEvent(m.event); if (first && Date.now() - ts > 90 * 60000) m.u = false;
     mails.push(m); added.push(m);
   });
   if (!added.length) return;
@@ -99,7 +112,7 @@ export function openMail(id) {
   const files = (m.files || []).map((f) => `<button class="file" data-file><span class="fi ${f[2]}">${f[2].toUpperCase()}</span><span><b>${esc(f[0])}</b><small>${esc(f[1])}</small></span></button>`).join('');
   const news = (m.items || []).length ? `<div class="mnews"><p class="ghead" style="margin:0 4px 6px">記事</p><ul class="group" style="margin:0">${m.items.map((n, i) => `<li><button class="cell story" data-news="${i}"><span><b>${esc(n.title)}</b><span class="src">${esc(n.source)}</span></span>${n.img ? `<span class="thumb" style="background-image:url('${esc(n.img).replace(/'/g, '%27')}')"></span>` : ''}</button></li>`).join('')}</ul></div>` : '';
   const d = new Date(m.ts);
-  $('mailBody').innerHTML = `<div class="mdoc">${m.tag ? `<span class="mtag${m.warn ? ' warn' : ''}">${esc(m.tag)}</span>` : ''}<h2>${esc(m.sub)}</h2><div class="mhead">${senderAvatar(m.from, m.kind, 'l')}<span><b>${esc(m.from)}</b><small>${esc(m.addr)}</small><small>宛先：${esc(settings.me)}　${dateJa(d)} ${hm(d)}</small></span></div><div class="mtext">${esc(m.body)}</div>${files ? `<div class="files">${files}</div>` : ''}${news}</div>`;
+  $('mailBody').innerHTML = `<div class="mdoc">${m.tag ? `<span class="mtag${m.warn ? ' warn' : ''}">${esc(m.tag)}</span>` : ''}<h2>${esc(m.sub)}</h2><div class="mhead">${senderAvatar(m.from, m.kind, 'l')}<span><b>${esc(m.from)}</b><small>${esc(m.addr)}</small><small>宛先：${esc(settings.me)}　${dateJa(d)} ${hm(d)}</small></span></div><div class="mtext">${esc(m.body)}</div>${files ? `<div class="files">${files}</div>` : ''}${m.event ? `<button class="mev" data-ev="${esc(m.event.id)}">${ICON.cal}<span><b>${m.event.tentative ? 'カレンダーに仮で登録済み' : 'カレンダーに登録済み'}</b><small>${esc(evLabel(m.event))}〜・${esc(m.event.place)}</small></span><span class="chev">${ICON.chev}</span></button>` : ''}${news}</div>`;
   $('mailBody').scrollTop = 0;
   openPanel('p-mail', () => { cur = null; });
 }
@@ -114,6 +127,7 @@ export function initMail() {
   $('mailDelete').addEventListener('click', () => { if (!cur) return; const id = cur.id; mails = mails.filter((x) => x.id !== id); deleted.add(id); save('mailDeleted', [...deleted].slice(-300)); persist(); closePanel('p-mail'); render(); toast('ゴミ箱に移動しました'); });
   $('mailBody').addEventListener('click', (e) => {
     if (e.target.closest('[data-file]')) { toast('添付ファイルはパソコンで開いてください'); return; }
+    const ev = e.target.closest('[data-ev]'); if (ev) { focusEvent(ev.dataset.ev); return; }
     const b = e.target.closest('[data-news]'); if (b && cur) { const n = cur.items[+b.dataset.news]; if (n) openArticle(n); }
   });
   setInterval(deliver, 30000);

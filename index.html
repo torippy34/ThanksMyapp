@@ -40,6 +40,16 @@
   <div id="mailList"></div>
  </section>
 
+ <!-- カレンダー -->
+ <section class="view" id="v-calendar" data-title="カレンダー">
+  <header class="navbar"><div class="row"><span></span><span class="ttl">カレンダー</span><span class="end"><button class="nbtn" id="calToday" hidden>今日</button></span></div></header>
+  <div class="large"><h1>カレンダー</h1><p id="calMonth"></p></div>
+  <div class="calbar"><button id="calPrev" aria-label="前の週"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="rng" id="calRange"></span><button id="calNext2" aria-label="次の週"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <div id="calNext"></div>
+  <div class="week"><div class="wh" id="calHead"></div><div class="wb" id="calBody"></div></div>
+  <p class="hint">メールの招待やチャットで決まった打ち合わせが、自動で入ります。</p>
+ </section>
+
  <!-- タスク -->
  <section class="view" id="v-task" data-title="タスク">
   <header class="navbar"><div class="row"><span><button class="nbtn" id="taskEdit">編集</button></span><span class="ttl">タスク</span><span class="end"><button class="nbtn" id="taskAdd" aria-label="タスクを追加"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></span></div></header>
@@ -60,6 +70,7 @@
 <nav class="tabbar" id="tabbar">
  <button class="on" data-v="chat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg>チャット<span class="bd" id="badge-chat" hidden></span></button>
  <button data-v="mail"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>メール<span class="bd" id="badge-mail" hidden></span></button>
+ <button data-v="calendar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M7.5 13h2M11 13h2M14.5 13h2M7.5 16.5h2M11 16.5h2"/></svg>予定</button>
  <button data-v="task"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-4.9"/></svg>タスク</button>
  <button data-v="memo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/></svg>メモ</button>
 </nav>
@@ -109,6 +120,11 @@
   <button class="btn sec full" id="setNow">今すぐ会話を進める</button>
   <button class="btn dng full" id="setReset">データを初期化</button>
  </div>
+</section>
+<section class="sheet" id="s-event" role="dialog" aria-modal="true" aria-label="予定の詳細">
+ <div class="grab"></div>
+ <div class="shead"><span></span><h3>予定</h3><button class="nbtn" data-close>閉じる</button></div>
+ <div id="evBody"></div>
 </section>
 <section class="sheet" id="s-task" role="dialog" aria-modal="true" aria-labelledby="taskSheetTitle">
  <div class="grab"></div>

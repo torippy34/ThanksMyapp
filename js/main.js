@@ -7,8 +7,12 @@ import { initReader } from './reader.js';
 import { initChat, renderList, talkNow, resetChat } from './chat.js';
 import { initMail, render as renderMail, resetMail } from './mail.js';
 import { initTasks, resetTasks } from './tasks.js';
+import { initCalendar, setOpeners } from './calendar.js';
+import { openMail } from './mail.js';
+import { openConv } from './chat.js';
 
 initPanels(); initSheets(); initBanner(); initReader();
+initCalendar(); setOpeners({ mail: openMail, chat: openConv });
 initChat(); initMail(); initTasks();
 initTabs();
 

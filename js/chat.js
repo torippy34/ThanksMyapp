@@ -4,6 +4,7 @@ import { CAST, GROUPS, CONVS, conv, person, avatar } from './people.js';
 import { getGenre, prefetch } from './feeds.js';
 import { openPanel, closePanel, panelOpen, banner, setBadge, toast } from './ui.js';
 import { openArticle } from './reader.js';
+import { addEvent, at as atTime, nextWeekday, nextWorkday, dayWord, focusEvent, evLabel } from './calendar.js';
 
 /* ---------- 状態 ---------- */
 let state = load('chat', {});
@@ -92,17 +93,24 @@ const NEWS_ASK = [
 const PJ_SHARE = [
   (g) => `${greet()}。${g.pj}の進捗です。${pick(g.work)}は予定どおり${pick([40, 50, 60, 70, 80])}%まで来ています。`,
   (g) => `${pick(g.docs)}を更新して、共有フォルダに入れました。お手すきの際にご確認お願いします。`,
-  (g) => `来週の${g.pj}の打ち合わせ、${pick(DAYS)}の${pick(TIMES)}からでいかがでしょうか？`,
   (g) => `${pick(g.work)}の件、先方から追加の要望が来ています。詳細は後ほどメールで送ります。`,
   (g) => `${pick(g.work)}、たたき台を作りました。方向性だけでも見ていただけると助かります。`,
   (g) => { const w = shuffle(g.work); return `明日の打ち合わせの議題は、${w[0]}と${w[1] || w[0]}で進めようと思います。追加があれば教えてください。`; },
 ];
+const PLACES = ['会議室A（5F）', '会議室B（5F）', '会議室C（7F）', 'オンライン（Teams）'];
+// 打ち合わせの提案（カレンダーに入る）
+function pjMeeting(g, sharer) {
+  const day = pick(DAYS), time = pick(TIMES), d = nextWeekday(day), start = atTime(d, time);
+  return { text: `来週の${g.pj}の打ち合わせ、${day}の${time}からでいかがでしょうか？会議室は押さえておきます。`,
+    ev: { id: `chat-${g.id}-${start}`, title: `${g.pj} 打ち合わせ`, start, end: start + 3600000, place: pick(PLACES), org: sharer.n, members: [...g.members.map((id) => person(id).n), me()], src: 'chat', conv: g.id, tone: g.t } };
+}
 const PJ_REPLY = [(p) => `${at(p)} ありがとうございます。確認して本日中にコメントします。`, () => `承知しました。その日程で調整します。`, () => `共有ありがとうございます。こちらの担当分も今週中に反映します。`, (p) => `${at(p)} 了解です。不明点があれば相談させてください。`, () => `見ました！方向性はこれで良さそうです。`, () => `細かい点は、明日の打ち合わせで話しましょう。`];
 const PJ_BOSS = [() => `了解です。スケジュール感は問題ないので、このまま進めてください。`, () => `ありがとう。次回の打ち合わせで確認しましょう。`, () => `承知しました。懸念点があれば早めに共有してください。`, () => `いいですね。先方への説明は私からもフォローします。`];
 const PJ_ASK = [(g) => `${atMe()}、${pick(g.docs)}についてご意見いただけますか？`, (g) => `${atMe()}、${pick(g.work)}の件、明日までに確認いただけると助かります。`, () => `${atMe()}、念のため共有です。お時間あるときにご確認ください。`, () => `${atMe()}、打ち合わせの日程、ご都合いかがでしょう？`];
 const TOPIC_WORD = { 'SNS': 'SNS', '動画': '動画', 'エンタメ': 'エンタメ', '経済': '経済', 'IT・テック': 'IT', 'コスメ': 'コスメ', 'ファッション': 'ファッション', '音楽': '音楽', '女性タレント': '注目タレント' };
 const DM_OPEN = [
-  () => [`${greet()}。少しよろしいでしょうか。`, `明日の打ち合わせ、${pick(['10時', '11時', '14時', '15時半'])}からで問題ないでしょうか？`],
+  (it, p) => { if (!p) return null; const d = nextWorkday(), time = pick(['10:00', '11:00', '14:00', '15:30', '16:00']), start = atTime(d, time), [h, m] = time.split(':');
+    return [`${greet()}。少しよろしいでしょうか。`, `${dayWord(d)}の打ち合わせ、${+h}時${m === '00' ? '' : '半'}からで問題ないでしょうか？`, { ev: { id: `chat-d-${p.id}-${start}`, title: `${p.s}さんと打ち合わせ`, start, end: start + 1800000, place: pick(PLACES), org: p.n, members: [p.n, me()], src: 'chat', conv: 'd-' + p.id, tone: p.t } }]; },
   () => [`先ほどの資料、ありがとうございました！`, `1点だけ確認させてください。後ほど5分ほどお時間いただけますか？`],
   (it, p) => it && [`${greet()}。${p && TOPIC_WORD[p.beat] ? TOPIC_WORD[p.beat] + 'まわりで' : ''}気になる記事があったので共有です。${me()}さんの担当にも関係しそうです。`, { card: it }],
   (it) => it && [`業界動向共有で出ていた${q(it)}の件、${me()}さんはどう思われますか？`, { card: it }],
@@ -139,7 +147,10 @@ async function groupNews(g, sharer, userTxt) {
   return out;
 }
 function groupPj(g, sharer, userTxt) {
-  const out = [msg(sharer.id, (userTxt ? `${atMe()} ありがとうございます。` : '') + pick(PJ_SHARE)(g))];
+  const mt = Math.random() < 0.35 ? pjMeeting(g, sharer) : null;
+  const first = msg(sharer.id, (userTxt ? `${atMe()} ありがとうございます。` : '') + (mt ? mt.text : pick(PJ_SHARE)(g)));
+  if (mt) first.ev = mt.ev;
+  const out = [first];
   const others = bossLast(shuffle(members(g).filter((c) => c !== sharer)).slice(0, 1 + Math.floor(Math.random() * 2)));
   const askAt = Math.random() < 0.6 ? Math.floor(Math.random() * others.length) : -1; let prev = sharer;
   others.forEach((c, i) => { out.push(msg(c.id, i === askAt && !c.boss ? pick(PJ_ASK)(g) : c.boss ? pick(PJ_BOSS)() : pick(PJ_REPLY)(prev.id))); prev = c; });
@@ -149,7 +160,7 @@ function dmLines(p, it, fixed) {
   let lines = fixed ? fixed(it, p) : null; const bank = p.boss ? DM_BOSS : DM_OPEN;
   for (let k = 0; k < 10 && !lines; k++) lines = pick(bank)(it, p);
   const out = [];
-  for (const l of lines) { if (typeof l === 'string') out.push(msg(p.id, l)); else if (out.length) out[out.length - 1].items = [l.card]; }
+  for (const l of lines) { if (typeof l === 'string') out.push(msg(p.id, l)); else if (out.length && l.card) out[out.length - 1].items = [l.card]; else if (out.length && l.ev) out[out.length - 1].ev = l.ev; }
   return out;
 }
 async function dmRound(p, userTxt) {
@@ -185,6 +196,7 @@ async function reveal() {
     queue.shift(); save('queue', queue);
     m.ts = Date.now(); typing = null;
     const s = S(id); s.msgs.push(m); s.msgs = s.msgs.slice(-80);
+    if (m.ev) addEvent(m.ev);
     // 自分の直前の発言に既読を付ける
     for (let i = s.msgs.length - 2; i >= 0 && s.msgs[i].r === 'me'; i--) s.msgs[i].seen = conv(id).type === 'd' ? 1 : Math.max(1, conv(id).members.length - Math.floor(Math.random() * 2));
     const toMe = m.text.includes('@' + me());
@@ -249,7 +261,7 @@ function renderThread(scrollMode) {
     const p = person(m.f);
     const first = !prev || prev.f !== m.f || m.ts - prev.ts > 5 * 60000;
     const toMe = m.text.includes('@' + me());
-    html += `<div class="msg${first ? ' first' : ''}">${avatar({ pid: p.id }, 's')}<div>${first ? `<div class="who"><b>${esc(p.n)}</b>${hm(new Date(m.ts))}</div>` : ''}<div class="bub${toMe ? ' tome' : ''}">${fmt(m.text)}</div>${m.items && m.items.length ? attachment(m.items, i) : ''}</div></div>`;
+    html += `<div class="msg${first ? ' first' : ''}">${avatar({ pid: p.id }, 's')}<div>${first ? `<div class="who"><b>${esc(p.n)}</b>${hm(new Date(m.ts))}</div>` : ''}<div class="bub${toMe ? ' tome' : ''}">${fmt(m.text)}</div>${m.items && m.items.length ? attachment(m.items, i) : ''}${m.ev ? `<button class="evchip" data-evid="${esc(m.ev.id)}">${ICON.cal}${esc(evLabel(m.ev))}〜 カレンダーに追加済み</button>` : ''}</div></div>`;
     prev = m;
   });
   if (typing && typing.id === current) {
@@ -279,12 +291,12 @@ function seed() {
   const now = Date.now();
   GROUPS.slice(1).forEach((g) => {
     let ts = now - 60000 * (50 + Math.random() * 200);
-    groupPj(g, pick(members(g).filter((x) => !x.boss)), '').forEach((m) => { m.ts = ts; ts += 60000 * (1 + Math.random() * 5); S(g.id).msgs.push(m); });
+    groupPj(g, pick(members(g).filter((x) => !x.boss)), '').forEach((m) => { m.ts = ts; ts += 60000 * (1 + Math.random() * 5); S(g.id).msgs.push(m); if (m.ev) addEvent(m.ev); });
   });
   const plain = shuffle(DM_OPEN.filter((f) => f(null))), boss = shuffle(DM_BOSS); let j = 0;
   shuffle(CAST).forEach((p, k) => {
     let ts = now - 60000 * (15 + Math.random() * 240);
-    dmLines(p, null, p.boss ? boss[0] : plain[j++ % plain.length]).forEach((m) => { m.ts = ts; ts += 60000; S('d-' + p.id).msgs.push(m); });
+    dmLines(p, null, p.boss ? boss[0] : plain[j++ % plain.length]).forEach((m) => { m.ts = ts; ts += 60000; S('d-' + p.id).msgs.push(m); if (m.ev) addEvent(m.ev); });
     if (k < 2) S('d-' + p.id).u = S('d-' + p.id).msgs.length;
   });
   S('g-new').u = 1; S('g-news');
@@ -299,6 +311,7 @@ export function initChat() {
   $('chatSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; for (const x of $('chatSeg').children) x.classList.toggle('on', x === b); renderList(); });
   $('chatSearch').addEventListener('input', renderList);
   $('thread').addEventListener('click', (e) => {
+    const ev = e.target.closest('[data-evid]'); if (ev) { focusEvent(ev.dataset.evid); return; }
     const b = e.target.closest('[data-n]'); if (!b || !current) return;
     const [i, j] = b.dataset.n.split(':').map(Number); const n = S(current).msgs[i]?.items?.[j]; if (n) openArticle(n);
   });
