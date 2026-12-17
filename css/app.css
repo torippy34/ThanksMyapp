@@ -355,3 +355,16 @@ svg{display:block;flex:none}
 .mev{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;margin-top:18px;padding:12px 14px;background:var(--surface);border-radius:var(--r-m);text-align:start;box-shadow:0 1px 2px rgba(15,23,40,.04);color:var(--accent)}
 .mev b{display:block;font-size:15px;color:var(--ink);font-weight:600}
 .mev small{display:block;font-size:13px;color:var(--ink-3)}
+
+/* カレンダーは画面に収め、時間の部分だけをスクロール */
+#v-calendar.on{display:flex;flex-direction:column;height:100vh;height:100dvh;padding-bottom:calc(var(--tab-h) + 10px);overflow:hidden}
+#v-calendar .navbar{position:relative}
+#v-calendar .large{padding-bottom:4px}
+#v-calendar .calbar{margin-bottom:8px}
+#v-calendar .nextup{margin-bottom:8px;padding:9px 14px}
+#v-calendar .nextnone{margin-bottom:8px}
+#v-calendar .hint{display:none}
+#v-calendar .week{flex:1;min-height:0;display:flex;flex-direction:column}
+#v-calendar .wh{position:relative;top:0;flex:none}
+#v-calendar .wb{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;align-items:start}
+[hidden]{display:none!important}

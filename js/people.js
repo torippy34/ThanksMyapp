@@ -28,6 +28,8 @@ export const GROUPS = [
     work: ['トップページのデザイン案', 'CMSの選定', 'サイトマップの作成', '動画コンテンツの配置'], docs: ['デザインカンプ v3', '要件定義書', 'サイトマップ'] },
   { id: 'g-mkt', n: 'マーケティング部', icon: 'mega', t: 2, members: ['morikawa', 'nishimura', 'hayase', 'sakurai', 'mizuno', 'ono', 'sasaki', 'takahashi'], pj: 'マーケティング部',
     work: ['年末キャンペーン案', 'SNS投稿カレンダー', '動画広告のクリエイティブ', '効果測定レポート', '春の新商品プロモーション'], docs: ['キャンペーン企画書', '効果測定レポート', 'SNS運用方針'] },
+  { id: 'g-chat', n: '雑談', icon: 'coffee', t: 3, members: ['fujisaki', 'sasaki', 'morikawa', 'nishimura', 'hayase', 'sakurai', 'mizuno', 'ono', 'shiraishi', 'nakamura', 'onodera', 'takahashi'], pj: '雑談', casual: true,
+    work: ['お昼ごはん'], docs: ['お土産'] },
   { id: 'g-pr', n: '広報チーム', icon: 'sparkle', t: 3, members: ['shiraishi', 'morikawa', 'hayase', 'ono', 'takahashi'], pj: '広報チーム',
     work: ['プレスリリースの作成', 'CMタレントの選定', '取材対応の準備', 'ブランドムービーの企画'], docs: ['プレスリリース案', 'タレント候補リスト', '取材想定問答'] },
 ];

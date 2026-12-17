@@ -13,6 +13,7 @@ const persist = () => save('chat', state);
 let queue = load('queue', []);
 let lastRound = load('lastRound', 0);
 let busy = false, revealing = false, current = null, typing = null, filter = 'all';
+const pending = []; // 会話の進行中に送ったメッセージへの返事待ち
 
 /* ---------- 文面（型） ---------- */
 const q = (it) => `「${cut(it.title, 26)}」`;
@@ -124,7 +125,7 @@ const DM_OPEN = [
 ];
 const DM_BOSS = [() => [`お疲れさま。来週の報告会の件で少し相談したいです。どこかで15分ください。`], () => [`先日の資料、よくまとまっていました。この調子でお願いします。`], () => [`明日の部内会議、議題に1つ追加してもらえますか。詳細はメールで送ります。`]];
 const DM_ACK = ['ありがとうございます！承知しました。', '了解です。こちらでも確認してみますね。', 'はい、大丈夫です。よろしくお願いします。', '承知しました。また何かあればご連絡します。', 'ありがとうございます、助かります！'];
-const SEND_AUTO = { news: ['最新の動向、共有お願いできますか？', '直近で押さえておくべきニュースはありますか？'], g: ['進捗いかがでしょうか？', '資料確認しました。問題なさそうです。', '次回の打ち合わせの議題、何かありますか？'], d: ['お疲れさまです。少しよろしいでしょうか。', '先ほどの件、ありがとうございました。', '資料確認しました。問題なさそうです。'] };
+const SEND_AUTO = { casual: ['お疲れさまです！', 'みなさん、お昼どうしますか？', 'そろそろ年末ですね〜'], news: ['最新の動向、共有お願いできますか？', '直近で押さえておくべきニュースはありますか？'], g: ['進捗いかがでしょうか？', '資料確認しました。問題なさそうです。', '次回の打ち合わせの議題、何かありますか？'], d: ['お疲れさまです。少しよろしいでしょうか。', '先ほどの件、ありがとうございました。', '資料確認しました。問題なさそうです。'] };
 
 /* ---------- 会話の組み立て ---------- */
 const members = (g) => g.members.map(person);
@@ -149,14 +150,84 @@ async function groupNews(g, sharer, userTxt) {
   others.forEach((c, i) => { const it = its[(i + 1) % its.length]; out.push(msg(c.id, i === askAt && !c.boss ? pick(NEWS_ASK)(it) : pick(NEWS_REACT[c.role])(prev.id, it))); prev = c; });
   return out;
 }
+/* ---------- 仕事のやり取り（台本形式：返事が話題に合うように） ---------- */
+// a = 話し始める人、b・c = ほかのメンバー、boss = 部長（グループにいる場合）
+const PJ_SCRIPTS = [
+  (g, { a, b, boss }) => [[a, `${greet()}。${g.pj}の進捗です。${pick(g.work)}は予定どおり${pick([40, 50, 60, 70, 80])}%まで来ています。`], [b, `${at(a.id)} ありがとうございます。この調子でいきましょう。`], [boss, pick(PJ_BOSS)()]],
+  (g, { a, b }) => { const d = pick(g.docs); return [[a, `${d}を更新して、共有フォルダに入れました。お手すきの際にご確認お願いします。`], [b, `${at(a.id)} ありがとうございます。確認して本日中にコメントします。`], [a, `${atMe()}、もしお時間あれば${d}を一度見ていただけると助かります。`]]; },
+  (g, { a, b, boss }) => [[a, `${pick(g.work)}の件、少しスケジュールが押しています。金曜までにリカバリー案を共有します。`], [boss, '了解。必要なら、ほかのメンバーにも遠慮なく協力を頼んでください。'], [b, '私の方で手伝えることがあれば言ってください！']],
+  (g, { a, b }) => [[a, `本日${pick(['14時', '15時', '16時'])}に先方が来社されます。受付の対応をお願いできる方はいますか？`], [b, '私、対応できます！'], [a, `${at(b.id)} 助かります、ありがとうございます！`]],
+  (g, { a, b, boss }) => [[a, `今月の数字、速報で前月比${pick([3, 5, 8, 12])}%増でした。詳細は次の打ち合わせで共有します。`], [b, 'おお、すごいですね！'], [boss, 'みんなの頑張りの成果ですね。引き続きよろしく。']],
+  (g, { a, b }) => { const d = pick(g.docs); return [[a, `${d}のレビューをお願いします。コメントは明日中にいただけると助かります。`], [b, '承知しました。午後に見ておきます。'], [a, `${atMe()}、${me()}さんにも一度見てもらえると心強いです。`]]; },
+  (g, { a, b, boss }) => [[a, '稟議、部長承認まで通りました。ご協力ありがとうございました！'], [b, 'お疲れさまでした！'], [boss, '内容がよくまとまっていました。次も頼みます。']],
+  (g, { a, b }) => { const it = person('onodera'); const r = g.members.includes('onodera') && a.id !== 'onodera' ? it : b; return [[a, '会議室Aのプロジェクター、調子が悪いみたいです…'], [r, `${at(a.id)} ${r.id === 'onodera' ? '確認しに行きます。急ぎなら会議室Cのものを使ってください。' : '情報システム部に連絡しておきますね。'}`], [a, 'ありがとうございます、助かります！']]; },
+  (g, { a, b, boss }) => [[a, `${pick(g.work)}の件、先方から前向きな返事をもらえました！`], [b, 'やりましたね！'], [boss, 'いい流れですね。詰めの部分もよろしく。']],
+  (g, { a, b }) => [[a, `${pick(g.work)}の件、先方から追加の要望が届いています。詳細は後ほどメールで共有します。`], [b, `${at(a.id)} 承知しました。内容を見て、対応できそうか確認します。`]],
+  (g, { a, b, c }) => [[a, `${pick(g.work)}、たたき台を作りました。方向性だけでも見ていただけると助かります。`], [b, '見ました！方向性はこれで良さそうです。'], [c, '細かい点は、明日の打ち合わせで話しましょう。']],
+  (g, { a, b }) => { const w = shuffle(g.work); return [[a, `明日の打ち合わせの議題は、${w[0]}と${w[1] || w[0]}で進めようと思います。追加があれば教えてください。`], [b, '了解です。資料を準備しておきます。'], [a, `${atMe()}、ほかに入れたい議題があれば教えてください。`]]; },
+];
+
+/* ---------- 雑談・プライベートな話題 ---------- */
+function lunchEv(place, a) {
+  const now = new Date(); if (now.getHours() >= 12) return null;
+  const d = new Date(); const start = atTime(d, '12:15');
+  return { id: `chat-lunch-${dayKey()}`, title: `ランチ（${place}）`, start, end: start + 45 * 60000, place: '駅前', org: a.n, members: [a.n, me()], src: 'chat', conv: 'g-chat', tone: 3 };
+}
+function partyEv(a) {
+  const d = nextWeekday('金曜'), start = atTime(d, '19:00');
+  return { id: `chat-party-${dayKey(d)}`, title: '忘年会', start, end: start + 150 * 60000, place: '駅前の居酒屋（予約済み）', org: a.n, members: ['部署のみなさん', me()], src: 'chat', conv: 'g-chat', tone: 4 };
+}
+const SMALL = [
+  ({ a, b, c }) => [[a, `出張のお土産、${pick(['京都の八ツ橋', '博多の明太子せんべい', '北海道のバターサンド', '仙台のずんだ餅', '名古屋のういろう'])}を休憩スペースに置いておきました！よかったらどうぞ。`], [b, 'ありがとうございます！さっそくいただきます。'], [c, `${at(a.id)} あれ美味しいですよね。午後の楽しみにします。`]],
+  ({ a, b }) => { const food = pick(['タイ料理のお店', 'ベーグル屋さん', '定食屋さん', 'スパイスカレーのお店']); return [[a, `今日のランチ、駅前に新しくできた${food}に行ってみませんか？`], [b, 'いいですね！12時過ぎに出ますか？'], [a, `そうしましょう。${atMe()}もよかったらぜひ！`, lunchEv(food, a)]]; },
+  ({ a, b }) => [[a, `週末、${pick(['高尾山に紅葉を見に', '友人と鎌倉に', '家族でキャンプに', '話題の映画を観に'])}行ってきました。`], [b, 'いいですね！混んでませんでした？'], [a, '朝早めに出たので、意外と空いてました。おすすめです。']],
+  ({ a, b, c }) => [[a, '明日は雨らしいので、傘を忘れずに…！'], [b, '助かります。置き傘がないので、帰りに買って帰ります。'], [c, '電車も遅れそうですね。早めに出ます。']],
+  ({ a, b, c, boss }) => { const ev = partyEv(a), d = new Date(ev.start); return [[a, `今年の忘年会、${d.getMonth() + 1}/${d.getDate()}（金）の19時からで予約しました。お店は駅前の居酒屋です！`, ev], [b, '鍋がいいなと思ってたので嬉しいです！'], [c, '楽しみにしてます笑'], [boss, '今年もみんなお疲れさま。当日はゆっくり楽しみましょう。']]; },
+  ({ b, c }) => [[person('hayase'), 'うちの猫が朝からキーボードの上で寝ていて、在宅の日は仕事になりません…笑'], [b, 'かわいすぎます。今度写真を見せてください！'], [c, 'アイコンの子ですよね？癒やされます。']],
+  ({ a, b }) => [[a, '最近ジムに通い始めたんですが、筋肉痛で階段がつらいです…'], [b, 'わかります笑 最初の1週間が山ですよね。応援してます！']],
+  ({ a, b }) => [[a, `1階のカフェ、期間限定の${pick(['ピスタチオラテ', 'ほうじ茶ラテ', 'いちごミルクラテ', 'チョコレートラテ'])}が出てました。おすすめです。`], [b, '情報ありがとうございます！午後に買いに行きます。']],
+  ({ a, b, c }) => [[a, '昨日の試合、見ました？最後すごかったですね。'], [b, '見ました！延長まで見ちゃって寝不足です笑'], [c, 'ハイライトだけ見ました。あの逆転はしびれますね。']],
+  ({ a, b }) => [[a, '年末年始は、どこか行かれるんですか？'], [b, '実家に帰ります。新幹線の予約を取るのが大変でした…'], [a, 'お疲れさまです笑 気をつけて帰ってくださいね。']],
+  ({ a, b, c }) => [[a, '差し入れのお菓子、デスクの横に置いておきました。チョコ系です！'], [b, 'ちょうど甘いものが欲しかったです、ありがとうございます！'], [c, 'いただきます！']],
+  ({ a, b }) => [[a, '最寄り駅のホーム工事で、今週は電車がすごく混んでます…'], [b, '大変ですね…。時差出勤も使っちゃいましょう。']],
+  ({ a, b }) => [[a, `${at(b.id)} この前おすすめしてもらったお店、行ってきました！すごく美味しかったです。`], [b, 'あそこいいですよね。次はランチも行ってみてください。']],
+  ({ a, b, c }) => [[a, 'そろそろ大掃除の季節ですね…。デスク周りから片付けないと笑'], [b, '私は書類の山が…今週中にやります。'], [c, 'シュレッダーが混みそうなので、早めがおすすめです笑']],
+];
+// 個人チャットのプライベートな話題
+const DM_PRIVATE = [
+  (p) => { const food = pick(['駅前のタイ料理', '新しいベーグル屋さん', 'いつもの定食屋さん']); const ev = lunchEv(food, p); return [`${greet()}。今日のお昼、もう決まってます？よかったら${food}に行きませんか？`, ...(ev ? [{ ev: { ...ev, id: `chat-lunch-${dayKey()}-${p.id}`, conv: 'd-' + p.id, members: [p.n, me()] } }] : [])]; },
+  () => ['この前教えてもらったお店、行ってきました！すごく美味しかったです。'],
+  () => [`週末は何かされてました？私は${pick(['ずっと家で映画を観てました', '友達とカフェ巡りをしてました', '部屋の大掃除をしてました'])}笑`],
+  () => ['寒くなってきたので、体調に気をつけてくださいね。', '私は昨日から少し喉が痛くて…今日は早めに寝ます。'],
+  () => [`${me()}さん、甘いものはお好きでしたっけ？`, 'いただいたお菓子が余っているので、よかったら取りに来てください！'],
+  () => ['来週の忘年会、参加されますか？幹事なので人数を確認しています！'],
+  () => ['今朝の電車、すごく混んでませんでした？遅延で10分遅れました…'],
+];
+const DM_CASUAL_ACK = ['ですよね〜笑', 'ぜひぜひ！', 'ありがとうございます、楽しみにしてます！', 'またゆっくり話しましょう！', 'うれしいです笑'];
+
+// 台本から発言の列を作る（誰もいない役の行は飛ばす）
+function cast(g, starter) {
+  const others = shuffle(members(g).filter((c) => c !== starter && !c.boss));
+  return { a: starter, b: others[0], c: others[1], boss: members(g).find((c) => c.boss && c !== starter) };
+}
+function play(lines) {
+  return lines.filter((l) => l && l[0] && l[1]).map(([p, text, ev]) => { const m = msg(p.id, text); if (ev) m.ev = ev; return m; });
+}
+function smallTalk(g, starter, userTxt) {
+  const lines = play(pick(SMALL)(cast(g, starter)));
+  if (userTxt && lines[0]) lines.unshift(msg(lines[0].f, `${atMe()} ${pick(['お疲れさまです！', 'ありがとうございます！'])}`));
+  for (const m of lines) m.casual = true;
+  return lines;
+}
 function groupPj(g, sharer, userTxt) {
-  const mt = Math.random() < 0.35 ? pjMeeting(g, sharer) : null;
-  const first = msg(sharer.id, (userTxt ? `${atMe()} ありがとうございます。` : '') + (mt ? mt.text : pick(PJ_SHARE)(g)));
-  if (mt) first.ev = mt.ev;
-  const out = [first];
-  const others = bossLast(shuffle(members(g).filter((c) => c !== sharer)).slice(0, 1 + Math.floor(Math.random() * 2)));
-  const askAt = Math.random() < 0.6 ? Math.floor(Math.random() * others.length) : -1; let prev = sharer;
-  others.forEach((c, i) => { out.push(msg(c.id, i === askAt && !c.boss ? pick(PJ_ASK)(g) : c.boss ? pick(PJ_BOSS)() : pick(PJ_REPLY)(prev.id))); prev = c; });
+  if (Math.random() < 0.3) {
+    const mt = pjMeeting(g, sharer);
+    const first = msg(sharer.id, (userTxt ? `${atMe()} ありがとうございます。` : '') + mt.text); first.ev = mt.ev;
+    const { b, boss } = cast(g, sharer);
+    return [first, ...play([[b, pick(['承知しました。その日程で調整します。', '大丈夫です！参加します。'])], [boss, Math.random() < 0.5 ? '了解です。私も参加します。' : null]])];
+  }
+  const out = play(pick(PJ_SCRIPTS)(g, cast(g, sharer)));
+  if (userTxt && out[0]) out[0].text = `${atMe()} ありがとうございます。` + out[0].text;
   return out;
 }
 function dmLines(p, it, fixed) {
@@ -168,12 +239,19 @@ function dmLines(p, it, fixed) {
 }
 async function dmRound(p, userTxt, auto) {
   if (userTxt) {
-    const out = [msg(p.id, pick(DM_ACK))];
+    const last = [...S('d-' + p.id).msgs].reverse().find((m) => m.r === 'bot');
+    const out = [msg(p.id, pick(last && last.casual ? DM_CASUAL_ACK : DM_ACK))];
     if (!p.boss && (auto || Math.random() < 0.6)) { const its = await newsFor(p.beat, 2); if (its[0]) { prefetch(its); out.push(msg(p.id, pick(['ちなみに、こちらの記事はご覧になりましたか？', `あと、${TOPIC_WORD[p.beat] || '最近'}の話題で気になったものを共有しますね。`, 'ついでに、これも面白かったので置いておきます。']), its)); } }
     return out;
   }
-  // 担当のある人は、個人チャットでも7割は担当ジャンルの記事を送ってくる
-  if (!p.boss && Math.random() < 0.7) {
+  // ときどきプライベートな話題
+  if (!p.boss && Math.random() < 0.3) {
+    const lines = pick(DM_PRIVATE)(p), out = [];
+    for (const l of lines) { if (typeof l === 'string') out.push(Object.assign(msg(p.id, l), { casual: true })); else if (out.length && l.ev) out[out.length - 1].ev = l.ev; }
+    return out;
+  }
+  // 担当のある人は、個人チャットでも多くの場合、担当ジャンルの記事を送ってくる
+  if (!p.boss && Math.random() < 0.65) {
     const its = await newsFor(p.beat, 1 + Math.floor(Math.random() * 2));
     if (its[0]) { prefetch(its); return [msg(p.id, shareText(p, its[0], its[1]) + pick(['', ` ${me()}さんの意見も聞きたいです。`, ' お時間あるときにどうぞ。']), its)]; }
   }
@@ -190,6 +268,8 @@ async function round(id, userTxt, auto) {
   if (userTxt) { typing = { id, f: sharer.id }; refresh(id); }
   try {
     if (c.type === 'd') ms = await dmRound(sharer, userTxt, auto);
+    else if (c.casual) ms = Math.random() < 0.2 ? await groupNews({ ...c }, pick(members(c).filter((x) => ['エンタメ', 'コスメ', 'ファッション', '音楽', '女性タレント'].includes(x.beat))), userTxt) : smallTalk(c, sharer, userTxt);
+    else if (c.id !== 'g-news' && Math.random() < 0.12) ms = smallTalk(c, sharer, userTxt);
     else ms = (c.id === 'g-news' || Math.random() < (userTxt ? 0.7 : 0.45)) ? await groupNews(c, sharer, userTxt) : groupPj(c, sharer, userTxt);
   } catch { ms = []; }
   if (!ms.length && userTxt) ms = [msg(sharer.id, `${atMe()} 承知しました。確認して後ほどご連絡します。`)];
@@ -217,9 +297,10 @@ async function reveal() {
     await sleep(500 + Math.random() * 900);
   }
   revealing = false; refresh(current);
+  if (pending.length) { const [id, t, a] = pending.shift(); setTimeout(() => round(id, t, a), 600); }
 }
-function autoPick() { const r = Math.random(); if (r < 0.25) return 'g-news'; if (r < 0.55) return pick(GROUPS.slice(1)).id; return 'd-' + pick(CAST.filter((c) => !c.boss || Math.random() < 0.3)).id; }
-function tick() { if (!settings.auto || document.hidden || busy || queue.length) return; if (Date.now() - lastRound >= settings.iv * 60000) round(autoPick()); }
+function autoPick() { const r = Math.random(); if (r < 0.2) return 'g-news'; if (r < 0.35) return 'g-chat'; if (r < 0.58) return pick(GROUPS.filter((g) => g.id !== 'g-news' && g.id !== 'g-chat')).id; return 'd-' + pick(CAST.filter((c) => !c.boss || Math.random() < 0.3)).id; }
+function tick() { if (!settings.auto || document.hidden || busy || queue.length || pending.length) return; if (Date.now() - lastRound >= settings.iv * 60000) round(autoPick()); }
 export function talkNow() { if (busy || queue.length) { toast('会話の途中です'); return; } round(autoPick()); }
 
 /* ---------- 一覧 ---------- */
@@ -279,7 +360,6 @@ function renderThread(scrollMode) {
   if (!html) html = '<p class="empty">まだメッセージはありません</p>';
   const box = $('convBody'), near = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
   $('thread').innerHTML = html;
-  $('sendBtn').disabled = busy || queue.length > 0;
   if (scrollMode === 'jump' || near) requestAnimationFrame(() => box.scrollTo({ top: box.scrollHeight, behavior: scrollMode === 'jump' ? 'auto' : 'smooth' }));
 }
 function refresh(id) { renderList(); if (current && (!id || id === current)) renderThread(); }
@@ -299,7 +379,7 @@ function seed() {
   const now = Date.now();
   GROUPS.slice(1).forEach((g) => {
     let ts = now - 60000 * (50 + Math.random() * 200);
-    groupPj(g, pick(members(g).filter((x) => !x.boss)), '').forEach((m) => { m.ts = ts; ts += 60000 * (1 + Math.random() * 5); S(g.id).msgs.push(m); if (m.ev) addEvent(m.ev); });
+    (g.casual ? smallTalk : groupPj)(g, pick(members(g).filter((x) => !x.boss)), '').forEach((m) => { m.ts = ts; ts += 60000 * (1 + Math.random() * 5); S(g.id).msgs.push(m); if (m.ev) addEvent(m.ev); });
   });
   const plain = shuffle(DM_OPEN.filter((f) => f(null))), boss = shuffle(DM_BOSS); let j = 0;
   shuffle(CAST).forEach((p, k) => {
@@ -324,13 +404,14 @@ export function initChat() {
     const [i, j] = b.dataset.n.split(':').map(Number); const n = S(current).msgs[i]?.items?.[j]; if (n) openArticle(n);
   });
   $('composer').addEventListener('submit', (e) => {
-    e.preventDefault(); if (!current || busy || queue.length) return;
+    e.preventDefault(); if (!current) return;
     const c = conv(current);
     const typed = $('composerInput').value.trim(), auto = !typed;
-    const txt = typed || pick(SEND_AUTO[c.id === 'g-news' ? 'news' : c.type]);
+    const txt = typed || pick(SEND_AUTO[c.casual ? 'casual' : c.id === 'g-news' ? 'news' : c.type]);
     $('composerInput').value = '';
     S(current).msgs.push({ r: 'me', text: txt, ts: Date.now() }); persist();
-    renderThread('jump'); round(current, txt, auto);
+    renderThread('jump');
+    if (busy || queue.length) pending.push([current, txt, auto]); else round(current, txt, auto);
   });
   if (queue.length) setTimeout(reveal, 600);
   setTimeout(() => { if (!S('g-news').msgs.length && !busy && !queue.length) round('g-news'); }, 1600);

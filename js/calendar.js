@@ -77,7 +77,9 @@ export function render() {
     const nowLine = isToday && now.getHours() >= START && now.getHours() < END ? `<i class="now" style="top:${((now.getHours() - START) * 60 + now.getMinutes()) / 60 * H}px"></i>` : '';
     return `<div class="dc${isToday ? ' today' : ''}${d.getDay() % 6 === 0 ? ' we' : ''}">${blocks}${nowLine}</div>`;
   }).join('');
+  const keep = $('calBody').scrollTop;
   $('calBody').innerHTML = `<div class="tl">${hours}</div>${cols}`;
+  $('calBody').scrollTop = keep;
   // 次の予定
   const next = [...routine(weekStart(0)), ...events].filter((e) => e.end > Date.now() && dayKey(new Date(e.start)) === dayKey()).sort((a, b) => a.start - b.start)[0];
   $('calNext').hidden = offset !== 0;
@@ -87,8 +89,7 @@ export function render() {
 }
 function scrollToNow() {
   const h = offset === 0 ? Math.max(START, new Date().getHours() - 1) : 9;
-  const y = $('calBody').getBoundingClientRect().top + window.scrollY + (h - START) * H - 140;
-  window.scrollTo({ top: Math.max(0, y) });
+  $('calBody').scrollTop = Math.max(0, (h - START) * H - 10);
 }
 
 /* ---------- 詳細 ---------- */
