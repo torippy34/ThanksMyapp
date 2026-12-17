@@ -3,25 +3,25 @@ import { $, esc, load, save, dayKey, hm, dateJa, ICON } from './util.js';
 import { openSheet, closeSheets, showTab, onTab, currentTab } from './ui.js';
 
 const H = 52, START = 7, END = 21;           // 1時間の高さ・表示する時間帯
-const WD = '月火水木金土日';
+const WD = '日月火水木金土'; // 日曜始まり
 let events = load('events', []);
 let offset = 0, shown = [], rendered = false, openers = {};
 export const setOpeners = (o) => { openers = o; };
 
 /* ---------- 日付の計算 ---------- */
-export function weekStart(off = 0) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + off * 7); return d; }
+export function weekStart(off = 0) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay() + off * 7); return d; }
 export function at(d, time) { const [h, m] = String(time).split(':').map(Number); const x = new Date(d); x.setHours(h, m || 0, 0, 0); return x.getTime(); }
 // 「来週の◯曜」の日付
-export function nextWeekday(name) { const d = weekStart(1); d.setDate(d.getDate() + '月火水木金'.indexOf(name[0])); return d; }
+export function nextWeekday(name) { const d = weekStart(1); d.setDate(d.getDate() + WD.indexOf(name[0])); return d; }
 // 次の平日（土日を飛ばす）
 export function nextWorkday(from = new Date()) { const d = new Date(from); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); return d; }
 export function dayWord(d) {
   const t = new Date(); t.setHours(0, 0, 0, 0);
   const diff = Math.round((d - t) / 86400000);
-  return diff === 1 ? '明日' : diff === 2 ? '明後日' : `${WD[(d.getDay() + 6) % 7]}曜`;
+  return diff === 1 ? '明日' : diff === 2 ? '明後日' : `${WD[d.getDay()]}曜`;
 }
 const md = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
-export const evLabel = (e) => { const s = new Date(e.start); return `${md(s)}（${WD[(s.getDay() + 6) % 7]}）${hm(s)}`; };
+export const evLabel = (e) => { const s = new Date(e.start); return `${md(s)}（${WD[s.getDay()]}）${hm(s)}`; };
 
 /* ---------- 予定の登録 ---------- */
 export function addEvent(ev) {
@@ -34,11 +34,11 @@ export function addEvent(ev) {
 // 毎週の決まった予定（保存せず、表示する週ごとに作る）
 function routine(ws) {
   const out = [], P = (i, k, title, s, e, place, org, tone) => { const d = new Date(ws); d.setDate(ws.getDate() + i); out.push({ id: `base-${dayKey(d)}-${k}`, title, start: at(d, s), end: at(d, e), place, org, tone, src: 'base' }); };
-  for (let i = 0; i < 5; i++) P(i, 'am', '朝会', '9:30', '9:45', 'オンライン（Teams）', '高橋 誠', 5);
-  P(0, 'mtg', '部内定例', '10:00', '11:00', '会議室A（5F）', '高橋 誠', 5);
-  P(2, 'mkt', 'マーケティング部 定例', '15:00', '16:00', '会議室C（7F）', '森川 美緒', 2);
-  P(3, 'lunch', 'ランチミーティング', '12:00', '13:00', '社員食堂', '佐々木 隼人', 0);
-  P(4, 'rev', '週次振り返り', '16:30', '17:30', 'オンライン（Teams）', '高橋 誠', 5);
+  for (let i = 1; i <= 5; i++) P(i, 'am', '朝会', '9:30', '9:45', 'オンライン（Teams）', '高橋 誠', 5);
+  P(1, 'mtg', '部内定例', '10:00', '11:00', '会議室A（5F）', '高橋 誠', 5);
+  P(3, 'mkt', 'マーケティング部 定例', '15:00', '16:00', '会議室C（7F）', '森川 美緒', 2);
+  P(4, 'lunch', 'ランチミーティング', '12:00', '13:00', '社員食堂', '佐々木 隼人', 0);
+  P(5, 'rev', '週次振り返り', '16:30', '17:30', 'オンライン（Teams）', '高橋 誠', 5);
   return out;
 }
 function weekEvents(ws) { const a = ws.getTime(), b = a + 7 * 86400000; return [...routine(ws), ...events.filter((e) => e.start >= a && e.start < b)]; }
@@ -59,9 +59,9 @@ export function render() {
   const ws = weekStart(offset), now = new Date();
   const days = [...Array(7)].map((_, i) => { const d = new Date(ws); d.setDate(ws.getDate() + i); return d; });
   $('calMonth').textContent = `${ws.getFullYear()}年${ws.getMonth() + 1}月`;
-  $('calRange').textContent = `${md(days[0])}（月）〜 ${md(days[6])}（日）`;
+  $('calRange').textContent = `${md(days[0])}（日）〜 ${md(days[6])}（土）`;
   $('calToday').hidden = offset === 0;
-  $('calHead').innerHTML = '<span></span>' + days.map((d) => `<span class="dh${dayKey(d) === dayKey() ? ' today' : ''}${d.getDay() % 6 === 0 ? ' we' : ''}"><small>${WD[(d.getDay() + 6) % 7]}</small><b>${d.getDate()}</b></span>`).join('');
+  $('calHead').innerHTML = '<span></span>' + days.map((d) => `<span class="dh${dayKey(d) === dayKey() ? ' today' : ''}${d.getDay() % 6 === 0 ? ' we' : ''}"><small>${WD[d.getDay()]}</small><b>${d.getDate()}</b></span>`).join('');
   shown = weekEvents(ws);
   const hours = [...Array(END - START + 1)].map((_, i) => `<span style="top:${i * H}px">${START + i}:00</span>`).join('');
   const cols = days.map((d) => {
