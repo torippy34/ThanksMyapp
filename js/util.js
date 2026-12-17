@@ -58,5 +58,6 @@ export const ICON = {
   person: s('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5a7 7 0 0 1 14 0"/>'),
   bell: s('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
   building: s('<path d="M4.5 20.5V5.5l8-2v17M12.5 8.5l7 2v10"/><path d="M8 8v.01M8 11.5v.01M8 15v.01M16 13v.01M16 16.5v.01M3 20.5h18"/>'),
+  sparkle: s('<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'),
   cal: s('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/>'),
 };

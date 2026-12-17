@@ -12,10 +12,21 @@ export const FEEDS = {
   'ライフ': ['https://www.lifehacker.jp/feed/index.xml', YH('science')],
   'SNS': ['https://gaiax-socialmedialab.jp/feed', 'https://markezine.jp/rss/new/20/index.xml', YH('it'), YH('entertainment'), 'https://gigazine.net/news/rss_2.0/'],
   '動画': ['https://av.watch.impress.co.jp/data/rss/1.0/avw/feed.rdf', YH('entertainment'), 'https://realsound.jp/feed', 'https://www.gizmodo.jp/index.xml', YH('it')],
+  'コスメ': ['https://www.wwdjapan.com/feed', 'https://www.fashion-press.net/news/rss', YH('entertainment'), YH('business'), 'https://www.lifehacker.jp/feed/index.xml'],
+  'ファッション': ['https://www.wwdjapan.com/feed', 'https://www.fashion-press.net/news/rss', YH('entertainment'), YH('business')],
+  '音楽': ['https://realsound.jp/feed', 'https://natalie.mu/music/feed/news', YH('entertainment')],
+  '女性タレント': ['https://mdpr.jp/rss/export/mdpr-topics.xml', YH('entertainment'), 'https://realsound.jp/feed'],
 };
+// 会社の端末で開いても困らないよう、どのジャンルでも除外する記事
+const NG_ALL = /グラビア|水着|ビキニ|写真集|下着|ランジェリー|袋とじ/;
 // 一般ニュースからテーマに合う記事だけを拾うためのキーワード（専門の配信元の記事はそのまま使う）
 const TOPIC = {
   'SNS': { re: /SNS|Ｘ|旧Twitter|ツイッター|Twitter|インスタ|Instagram|TikTok|ティックトック|Threads|LINE|インフルエンサー|炎上|バズ|フォロワー|投稿|ハッシュタグ|ショート動画|ソーシャル/, keep: /socialmedialab|markezine/ },
+  'コスメ': { re: /コスメ|化粧品|メイク|リップ|スキンケア|美容|ファンデ|香水|フレグランス|ネイル|アイシャドウ|美容液|日焼け止め|ビューティ|ヘアケア/ },
+  'ファッション': { re: /ファッション|コーデ|アパレル|コレクション|ブランド|ユニクロ|GU|ZARA|スニーカー|ジャケット|コート|バッグ|着こなし|ランウェイ|ウェア|古着/ },
+  '音楽': { re: /音楽|新曲|シングル|アルバム|ライブ|ツアー|楽曲|MV|ミュージック|歌手|バンド|紅白|フェス|チャート|Billboard|オリコン|主題歌|配信リリース/, keep: /natalie/ },
+  '女性タレント': { re: /女優|アイドル|モデル|ヒロイン|乃木坂|櫻坂|日向坂|AKB|ガールズ|女性タレント|歌姫|美女|アナウンサー|声優/,
+    ng: /グラビア|水着|ビキニ|セクシー|写真集|下着|ランジェリー|離婚|逮捕|死去|訃報|亡くな|不倫|事故|容疑/ },
   '動画': { re: /動画|YouTube|ユーチューブ|配信|Netflix|ネトフリ|Prime Video|アマプラ|Disney\+|TVer|ABEMA|Hulu|U-NEXT|映像|ストリーミング|VTuber|Vtuber|ライブ配信|ショート|TikTok|サブスク/, keep: /av\.watch/ },
 };
 export const GENRES = Object.keys(FEEDS);
@@ -46,6 +57,10 @@ function source(t) {
   if (/markezine/i.test(t)) return 'MarkeZine';
   if (/av watch/i.test(t)) return 'AV Watch';
   if (/real ?sound|リアルサウンド/i.test(t)) return 'リアルサウンド';
+  if (/wwd/i.test(t)) return 'WWDJAPAN';
+  if (/fashion ?press|ファッションプレス/i.test(t)) return 'ファッションプレス';
+  if (/natalie|ナタリー/i.test(t)) return '音楽ナタリー';
+  if (/modelpress|モデルプレス/i.test(t)) return 'モデルプレス';
   return t.split(/[|｜:：\-–—]/)[0].trim().slice(0, 20) || 'ニュース';
 }
 function parseDate(s) { if (!s) return 0; let t = Date.parse(s); if (isNaN(t)) t = Date.parse(String(s).replace(' ', 'T') + 'Z'); return isNaN(t) ? 0 : t; }
@@ -93,10 +108,12 @@ export function getGenre(g, force) {
     const seen = new Set(), items = [];
     rs.forEach((r, k) => {
       if (r.status !== 'fulfilled') return;
-      const keepAll = tp && tp.keep.test(urls[k]);
+      const keepAll = tp && tp.keep && tp.keep.test(urls[k]);
       for (const it of r.value) {
         if (!it.title || seen.has(it.title)) continue;
-        if (tp && !keepAll && !tp.re.test(it.title + ' ' + it.desc)) continue;
+        const txt = it.title + ' ' + it.desc;
+        if (NG_ALL.test(txt) || (tp && tp.ng && tp.ng.test(txt))) continue;
+        if (tp && !keepAll && !tp.re.test(txt)) continue;
         seen.add(it.title); items.push(it);
       }
     });

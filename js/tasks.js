@@ -12,16 +12,21 @@ const DEF = [
   { n: '参考資料の整理', k: 'clip', c: '広報', p: 2 },
   { n: 'SNSトレンドの確認', k: 'n:SNS', c: 'マーケティング', p: 1 },
   { n: '動画施策のリサーチ', k: 'n:動画', c: 'マーケティング', p: 2 },
+  { n: 'コスメ新作のチェック', k: 'n:コスメ', c: 'マーケティング', p: 2 },
+  { n: 'ファッショントレンドの調査', k: 'n:ファッション', c: 'マーケティング', p: 2 },
+  { n: 'タイアップ楽曲の候補探し', k: 'n:音楽', c: 'マーケティング', p: 3 },
+  { n: 'CMタレント候補のリサーチ', k: 'n:女性タレント', c: '広報', p: 1 },
   { n: '販促トレンドの分析', k: 'n:エンタメ', c: 'マーケティング', p: 2 },
   { n: '競合サービスの調査', k: 'n:ゲーム', c: 'マーケティング', p: 3 },
 ];
 let tasks = load('tasks', DEF);
 // 追加したジャンル（SNS・動画）のタスクを、既存の一覧にも一度だけ足す
 if (!load('tasksV2', 0)) { for (const t of DEF.filter((d) => /SNS|動画/.test(d.k))) if (!tasks.some((x) => x.k === t.k)) tasks.splice(5, 0, t); save('tasks', tasks); save('tasksV2', 1); }
+if (!load('tasksV3', 0)) { for (const t of DEF.filter((d) => /コスメ|ファッション|音楽|女性タレント/.test(d.k))) if (!tasks.some((x) => x.k === t.k)) tasks.splice(7, 0, t); save('tasks', tasks); save('tasksV3', 1); }
 let done = load('done', { d: '', ids: [] });
 if (done.d !== dayKey()) done = { d: dayKey(), ids: [] };
 let filter = 'all', editing = false, cur = -1;
-const kindLabel = (k) => (k === 'yt' ? '動画' : k === 'clip' ? 'SNS投稿' : String(k).slice(2));
+const kindLabel = (k) => (k === 'yt' ? 'YouTube' : k === 'clip' ? 'SNS投稿' : String(k).slice(2));
 const due = (i) => { const m = 9 * 60 + 30 + i * 45; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
 
 export function render() {

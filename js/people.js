@@ -8,6 +8,10 @@ export const CAST = [
   { id: 'morikawa', n: '森川 美緒', s: '森川', a: '美', role: 'マーケティング部', beat: 'SNS', beatLabel: 'SNS担当', t: 1 },
   { id: 'nishimura', n: '西村 拓海', s: '西村', a: '拓', role: 'マーケティング部', beat: '動画', beatLabel: '動画担当', t: 6 },
   { id: 'hayase', n: '早瀬 結衣', s: '早瀬', a: '結', role: 'マーケティング部', beat: 'エンタメ', beatLabel: 'エンタメ担当', t: 2 },
+  { id: 'sakurai', n: '桜井 花', s: '桜井', a: '花', role: 'マーケティング部', beat: 'コスメ', beatLabel: 'コスメ担当', t: 4 },
+  { id: 'mizuno', n: '水野 彩', s: '水野', a: '彩', role: 'マーケティング部', beat: 'ファッション', beatLabel: 'ファッション担当', t: 2 },
+  { id: 'ono', n: '大野 翔', s: '大野', a: '翔', role: 'マーケティング部', beat: '音楽', beatLabel: '音楽担当', t: 0 },
+  { id: 'shiraishi', n: '白石 美咲', s: '白石', a: '咲', role: '広報部', beat: '女性タレント', beatLabel: 'タレント起用担当', t: 4 },
   { id: 'nakamura', n: '中村 健太', s: '中村', a: '健', role: '経理部', beat: '経済', beatLabel: '経済・市況', t: 7 },
   { id: 'onodera', n: '小野寺 陸', s: '小野寺', a: '陸', role: '情報システム部', beat: 'IT・テック', beatLabel: 'IT・セキュリティ', t: 3 },
   { id: 'takahashi', n: '高橋 誠', s: '高橋', a: '誠', role: '部長', beat: '総合', beatLabel: '事業部長', t: 5, boss: true },
@@ -15,14 +19,16 @@ export const CAST = [
 export const person = (id) => CAST.find((c) => c.id === id) || CAST[0];
 
 export const GROUPS = [
-  { id: 'g-news', n: '業界動向共有', icon: 'news', t: 0, members: ['fujisaki', 'sasaki', 'morikawa', 'nishimura', 'hayase', 'nakamura', 'onodera', 'takahashi'], pj: '業界動向共有',
+  { id: 'g-news', n: '業界動向共有', icon: 'news', t: 0, members: ['fujisaki', 'sasaki', 'morikawa', 'nishimura', 'hayase', 'sakurai', 'mizuno', 'ono', 'shiraishi', 'nakamura', 'onodera', 'takahashi'], pj: '業界動向共有',
     work: ['週次ニュースまとめ', '競合動向の整理'], docs: ['週次ニュースまとめ', '競合動向メモ'] },
   { id: 'g-new', n: '新規事業検討PJ', icon: 'rocket', t: 1, members: ['fujisaki', 'sasaki', 'nakamura', 'takahashi'], pj: '新規事業検討',
     work: ['市場規模の試算', '競合調査', '事業計画書のドラフト', '収支シミュレーション'], docs: ['事業計画書（ドラフト）', '市場調査レポート', '収支計画表'] },
   { id: 'g-web', n: 'Webリニューアル', icon: 'layout', t: 6, members: ['fujisaki', 'morikawa', 'nishimura', 'onodera'], pj: 'Webリニューアル',
     work: ['トップページのデザイン案', 'CMSの選定', 'サイトマップの作成', '動画コンテンツの配置'], docs: ['デザインカンプ v3', '要件定義書', 'サイトマップ'] },
-  { id: 'g-mkt', n: 'マーケティング部', icon: 'mega', t: 2, members: ['morikawa', 'nishimura', 'hayase', 'sasaki', 'takahashi'], pj: 'マーケティング部',
-    work: ['年末キャンペーン案', 'SNS投稿カレンダー', '動画広告のクリエイティブ', '効果測定レポート'], docs: ['キャンペーン企画書', '効果測定レポート', 'SNS運用方針'] },
+  { id: 'g-mkt', n: 'マーケティング部', icon: 'mega', t: 2, members: ['morikawa', 'nishimura', 'hayase', 'sakurai', 'mizuno', 'ono', 'sasaki', 'takahashi'], pj: 'マーケティング部',
+    work: ['年末キャンペーン案', 'SNS投稿カレンダー', '動画広告のクリエイティブ', '効果測定レポート', '春の新商品プロモーション'], docs: ['キャンペーン企画書', '効果測定レポート', 'SNS運用方針'] },
+  { id: 'g-pr', n: '広報チーム', icon: 'sparkle', t: 3, members: ['shiraishi', 'morikawa', 'hayase', 'ono', 'takahashi'], pj: '広報チーム',
+    work: ['プレスリリースの作成', 'CMタレントの選定', '取材対応の準備', 'ブランドムービーの企画'], docs: ['プレスリリース案', 'タレント候補リスト', '取材想定問答'] },
 ];
 export const CONVS = [
   ...GROUPS.map((g) => ({ ...g, type: 'g' })),
