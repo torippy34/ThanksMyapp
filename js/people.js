@@ -31,6 +31,8 @@ export const GROUPS = [
   { id: 'g-pr', n: '広報チーム', icon: 'sparkle', t: 3, members: ['shiraishi', 'morikawa', 'hayase', 'ono', 'takahashi'], pj: '広報チーム',
     work: ['プレスリリースの作成', 'CMタレントの選定', '取材対応の準備', 'ブランドムービーの企画'], docs: ['プレスリリース案', 'タレント候補リスト', '取材想定問答'] },
 ];
+// 写真が読み込めないときはイラストで代用
+window.__face = (id) => faceSvg(person(id));
 export const CONVS = [
   ...GROUPS.map((g) => ({ ...g, type: 'g' })),
   ...CAST.map((c) => ({ id: 'd-' + c.id, n: c.n, type: 'd', pid: c.id, t: c.t })),
@@ -40,6 +42,7 @@ export const conv = (id) => CONVS.find((c) => c.id === id) || CONVS[0];
 export function avatar(x, size = '') {
   if (x.type === 'g') return `<span class="av sq solid t${x.t} ${size}" aria-hidden="true">${ICON[x.icon]}</span>`;
   const p = x.pid ? person(x.pid) : x;
+  if (p.photo !== false && p.id) return `<span class="av photo ${size}" aria-hidden="true"><img src="img/people/${p.id}.jpg" alt="" decoding="async" onerror="this.parentNode.classList.replace('photo','face');this.outerHTML=window.__face&&window.__face('${p.id}')||''"></span>`;
   return p.face ? `<span class="av face ${size}" aria-hidden="true">${faceSvg(p)}</span>` : `<span class="av t${p.t} ${size}" aria-hidden="true">${esc(p.a)}</span>`;
 }
 // メール送信者など、登場人物以外のアイコン
