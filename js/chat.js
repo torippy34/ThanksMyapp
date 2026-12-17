@@ -283,7 +283,7 @@ function seed() {
   });
   const plain = shuffle(DM_OPEN.filter((f) => f(null))), boss = shuffle(DM_BOSS); let j = 0;
   shuffle(CAST).forEach((p, k) => {
-    let ts = now - 60000 * (k < 3 ? 20 + Math.random() * 160 : 60 * 20 + Math.random() * 180);
+    let ts = now - 60000 * (15 + Math.random() * 240);
     dmLines(p, null, p.boss ? boss[0] : plain[j++ % plain.length]).forEach((m) => { m.ts = ts; ts += 60000; S('d-' + p.id).msgs.push(m); });
     if (k < 2) S('d-' + p.id).u = S('d-' + p.id).msgs.length;
   });

@@ -1,20 +1,21 @@
 // 登場人物とグループ
 import { esc, ICON, hash } from './util.js';
+import { faceSvg } from './faces.js';
 
 // beat：その人が普段共有するニュースのジャンル
 export const CAST = [
-  { id: 'fujisaki', n: '藤咲 楓', s: '藤咲', a: '楓', role: '企画部', beat: '総合', beatLabel: 'トレンド全般', t: 4 },
-  { id: 'sasaki', n: '佐々木 隼人', s: '佐々木', a: '隼', role: '営業部', beat: '総合', beatLabel: '業界・取引先動向', t: 0 },
-  { id: 'morikawa', n: '森川 美緒', s: '森川', a: '美', role: 'マーケティング部', beat: 'SNS', beatLabel: 'SNS担当', t: 1 },
-  { id: 'nishimura', n: '西村 拓海', s: '西村', a: '拓', role: 'マーケティング部', beat: '動画', beatLabel: '動画担当', t: 6 },
-  { id: 'hayase', n: '早瀬 結衣', s: '早瀬', a: '結', role: 'マーケティング部', beat: 'エンタメ', beatLabel: 'エンタメ担当', t: 2 },
-  { id: 'sakurai', n: '桜井 花', s: '桜井', a: '花', role: 'マーケティング部', beat: 'コスメ', beatLabel: 'コスメ担当', t: 4 },
-  { id: 'mizuno', n: '水野 彩', s: '水野', a: '彩', role: 'マーケティング部', beat: 'ファッション', beatLabel: 'ファッション担当', t: 2 },
-  { id: 'ono', n: '大野 翔', s: '大野', a: '翔', role: 'マーケティング部', beat: '音楽', beatLabel: '音楽担当', t: 0 },
-  { id: 'shiraishi', n: '白石 美咲', s: '白石', a: '咲', role: '広報部', beat: '女性タレント', beatLabel: 'タレント起用担当', t: 4 },
-  { id: 'nakamura', n: '中村 健太', s: '中村', a: '健', role: '経理部', beat: '経済', beatLabel: '経済・市況', t: 7 },
-  { id: 'onodera', n: '小野寺 陸', s: '小野寺', a: '陸', role: '情報システム部', beat: 'IT・テック', beatLabel: 'IT・セキュリティ', t: 3 },
-  { id: 'takahashi', n: '高橋 誠', s: '高橋', a: '誠', role: '部長', beat: '総合', beatLabel: '事業部長', t: 5, boss: true },
+  { id: 'fujisaki', n: '藤咲 楓', s: '藤咲', a: '楓', role: '企画部', beat: '総合', beatLabel: 'トレンド全般', t: 4, face: { hair: 'long', hairColor: '#4a3226', skin: 'a', bg: '#fde6ea', shirt: '#b99178', collar: '#ffffff', lash: 1, blush: 1 } },
+  { id: 'sasaki', n: '佐々木 隼人', s: '佐々木', a: '隼', role: '営業部', beat: '総合', beatLabel: '業界・取引先動向', t: 0, face: { hair: 'short', hairColor: '#1f1b1a', skin: 'b', bg: '#e3ecff', shirt: '#2c3e63', collar: '#ffffff', tie: '#4a78d8' } },
+  { id: 'morikawa', n: '森川 美緒', s: '森川', a: '美', role: 'マーケティング部', beat: 'SNS', beatLabel: 'SNS担当', t: 1, face: { hair: 'bob', hairColor: '#6b4630', skin: 'a', bg: '#dff3ec', shirt: '#e9dccb', lash: 1, blush: 1 } },
+  { id: 'nishimura', n: '西村 拓海', s: '西村', a: '拓', role: 'マーケティング部', beat: '動画', beatLabel: '動画担当', t: 6, face: { hair: 'side', hairColor: '#3a2a22', skin: 'b', bg: '#dff1f6', shirt: '#7a8696', glasses: 1 } },
+  { id: 'hayase', n: '早瀬 結衣', s: '早瀬', a: '結', role: 'マーケティング部', beat: 'エンタメ', beatLabel: 'エンタメ担当', t: 2, face: { hair: 'wavy', hairColor: '#9a6a46', skin: 'a', bg: '#ece6ff', shirt: '#f6d6de', lash: 1, blush: 1 } },
+  { id: 'sakurai', n: '桜井 花', s: '桜井', a: '花', role: 'マーケティング部', beat: 'コスメ', beatLabel: 'コスメ担当', t: 4, face: { hair: 'bun', hairColor: '#2a211e', skin: 'a', bg: '#ffeadd', shirt: '#d9876a', collar: '#fff4ec', lash: 1, blush: 1 } },
+  { id: 'mizuno', n: '水野 彩', s: '水野', a: '彩', role: 'マーケティング部', beat: 'ファッション', beatLabel: 'ファッション担当', t: 2, face: { hair: 'bob', hairColor: '#1d1a1a', skin: 'a', bg: '#efe6f6', shirt: '#2b2b30', lash: 1 } },
+  { id: 'ono', n: '大野 翔', s: '大野', a: '翔', role: 'マーケティング部', beat: '音楽', beatLabel: '音楽担当', t: 0, face: { hair: 'messy', hairColor: '#5b3d2b', skin: 'c', bg: '#fff3d6', shirt: '#3f8f6e' } },
+  { id: 'shiraishi', n: '白石 美咲', s: '白石', a: '咲', role: '広報部', beat: '女性タレント', beatLabel: 'タレント起用担当', t: 4, face: { hair: 'long', hairColor: '#1a1617', skin: 'a', bg: '#ffe4ec', shirt: '#3d4a6b', collar: '#ffffff', lash: 1, blush: 1 } },
+  { id: 'nakamura', n: '中村 健太', s: '中村', a: '健', role: '経理部', beat: '経済', beatLabel: '経済・市況', t: 7, face: { hair: 'side', hairColor: '#1d1a19', skin: 'b', bg: '#f2ece0', shirt: '#2b3550', collar: '#ffffff', tie: '#8b3a3a', glasses: 1 } },
+  { id: 'onodera', n: '小野寺 陸', s: '小野寺', a: '陸', role: '情報システム部', beat: 'IT・テック', beatLabel: 'IT・セキュリティ', t: 3, face: { hair: 'short', hairColor: '#231e1c', skin: 'c', bg: '#ffeedd', shirt: '#6d7480' } },
+  { id: 'takahashi', n: '高橋 誠', s: '高橋', a: '誠', role: '部長', beat: '総合', beatLabel: '事業部長', t: 5, face: { hair: 'gray', hairColor: '#8a8a8e', skin: 'b', bg: '#e8edf3', shirt: '#33363d', collar: '#ffffff', tie: '#5a6e8c', brow: '#6d6d70' }, boss: true },
 ];
 export const person = (id) => CAST.find((c) => c.id === id) || CAST[0];
 
@@ -39,7 +40,7 @@ export const conv = (id) => CONVS.find((c) => c.id === id) || CONVS[0];
 export function avatar(x, size = '') {
   if (x.type === 'g') return `<span class="av sq solid t${x.t} ${size}" aria-hidden="true">${ICON[x.icon]}</span>`;
   const p = x.pid ? person(x.pid) : x;
-  return `<span class="av t${p.t} ${size}" aria-hidden="true">${esc(p.a)}</span>`;
+  return p.face ? `<span class="av face ${size}" aria-hidden="true">${faceSvg(p)}</span>` : `<span class="av t${p.t} ${size}" aria-hidden="true">${esc(p.a)}</span>`;
 }
 // メール送信者など、登場人物以外のアイコン
 export function senderAvatar(name, kind, size = 'm') {
@@ -49,7 +50,7 @@ export function senderAvatar(name, kind, size = 'm') {
   if (kind === 'cal') return `<span class="av t0 ${size}" aria-hidden="true">${ICON.cal}</span>`;
   if (kind === 'news') return `<span class="av t3 ${size}" aria-hidden="true">${ICON.news}</span>`;
   const c = CAST.find((p) => name.includes(p.n));
-  if (c) return `<span class="av t${c.t} ${size}" aria-hidden="true">${esc(c.a)}</span>`;
+  if (c) return avatar({ pid: c.id }, size);
   const base = name.replace(/^(\S+部|\S+室)\s+/, '').trim();
   return `<span class="av t${t} ${size}" aria-hidden="true">${esc(base.slice(0, 1))}</span>`;
 }
