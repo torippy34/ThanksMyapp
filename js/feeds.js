@@ -136,6 +136,9 @@ export function getGenre(g, force) {
 
 /* ---------- 記事本文 ---------- */
 const NG = /Copyright|無断転載|©|Cookie|cookie|ログイン|利用規約|プライバシー|ブックマーク|シェアする|この記事について|関連記事|コメントを書く|広告/;
+// 記事内の画像（ロゴ・アイコン・広告などは除く）
+const BADIMG = /logo|icon|avatar|sprite|banner|badge|emoji|pixel|1x1|spacer|blank|ads?[\/_.-]|doubleclick|\.gif|\.svg|profile|author|button/i;
+const goodImgs = (a) => [...new Set(a.map(okUrl).filter((x) => x && !BADIMG.test(x)))].slice(0, 8);
 async function jina(u) {
   const t = await (await tfetch('https://r.jina.ai/' + u, 25000)).text();
   const i = t.indexOf('Markdown Content:'); const body = i >= 0 ? t.slice(i + 17) : t;
@@ -143,24 +146,27 @@ async function jina(u) {
     .filter((l) => l.length >= 30 && !NG.test(l) && (l.match(/\|/g) || []).length < 2 && !/^https?:/.test(l));
   const links = [...body.matchAll(/\((https:\/\/news\.yahoo\.co\.jp\/articles\/[^)\s]+)\)/g)].map((m) => m[1]);
   const img = (t.match(/!\[[^\]]*\]\((https:\/\/[^)\s]+\.(?:jpe?g|png|webp)[^)\s]*)\)/i) || [])[1] || '';
-  return { ps: [...new Set(lines)].slice(0, 12), links, img };
+  const imgs = goodImgs([...body.matchAll(/!\[[^\]]*\]\((https:\/\/[^)\s]+)\)/g)].map((m) => m[1]).filter((x) => /\.(jpe?g|png|webp)|image|img|photo|pic/i.test(x)));
+  return { ps: [...new Set(lines)].slice(0, 12), links, img, imgs };
 }
 async function fromHtml(u) {
   const h = await viaProxy(u); const d = new DOMParser().parseFromString(h, 'text/html');
   const meta = (p) => { const m = d.querySelector(`meta[property="${p}"]`) || d.querySelector(`meta[name="${p}"]`); return m ? m.getAttribute('content') || '' : ''; };
   const ps = [...d.querySelectorAll('article p, main p, p')].map((p) => p.textContent.replace(/\s+/g, ' ').trim()).filter((t) => t.length >= 30 && !NG.test(t));
   const links = [...d.querySelectorAll('a[href*="news.yahoo.co.jp/articles/"]')].map((a) => a.href);
-  return { img: okUrl(meta('og:image')), desc: text(meta('og:description')), ps: [...new Set(ps)].slice(0, 12), links };
+  const root = d.querySelector('article') || d.querySelector('main') || d.body;
+  const imgs = goodImgs([...root.querySelectorAll('img')].filter((im) => !(+im.getAttribute('width') && +im.getAttribute('width') < 200)).map((im) => { const s = im.getAttribute('data-src') || im.getAttribute('src') || ''; try { return new URL(s, u).href; } catch { return ''; } }));
+  return { imgs, img: okUrl(meta('og:image')), desc: text(meta('og:description')), ps: [...new Set(ps)].slice(0, 12), links };
 }
 async function extract(u) {
   const isPick = /news\.yahoo\.co\.jp\/pickup\//.test(u);
   const ok1 = (x) => (isPick ? (x.links && x.links.length) || x.ps.length >= 3 : x.ps.length >= 2);
   const first = await Promise.any([need(jina(u), ok1), need(fromHtml(u), ok1)]).catch(() => ({ ps: [], links: [] }));
-  const r = { ps: first.ps || [], img: okUrl(first.img), desc: first.desc || '' };
+  const r = { ps: first.ps || [], img: okUrl(first.img), desc: first.desc || '', imgs: first.imgs || [] };
   const l = first.links && first.links[0];
   if (isPick && l) {
     const a = await Promise.any([need(jina(l), (x) => x.ps.length >= 2), need(fromHtml(l), (x) => x.ps.length >= 2)]).catch(() => null);
-    if (a && a.ps.length > r.ps.length) { r.desc = r.desc || r.ps[0] || ''; r.ps = a.ps; r.img = r.img || okUrl(a.img); }
+    if (a && a.ps.length > r.ps.length) { r.desc = r.desc || r.ps[0] || ''; r.ps = a.ps; r.img = r.img || okUrl(a.img); r.imgs = (a.imgs || []).length ? a.imgs : r.imgs; }
   }
   return r;
 }

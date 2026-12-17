@@ -52,6 +52,13 @@ async function rNews(v, force) {
 export const openArticle = (item) => push({ k: 'article', item });
 const PROJ = ['市場動向調査', '競合サービス調査', '販促施策検討', '広報素材リサーチ', '新規事業検討', 'SNS施策検討'];
 const sentences = (t) => (t || '').split(/(?<=[。！？])/).map((s) => s.trim()).filter((s) => s.length > 8);
+// 記事内の画像を「参考資料」として、ボタンで開閉できる形にまとめる
+function figs(n, x, img) {
+  const list = [...new Set([...((x && x.imgs) || []), img].filter(Boolean))];
+  if (!list.length) return '';
+  return `<h3>参考資料</h3><button class="figbtn" data-figs aria-expanded="false"><span>${ICON.clip}</span><b>画像資料（${list.length}点）</b><i>${ICON.chev}</i></button>
+<div class="figs" hidden>${list.map((u, i) => `<figure><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(u)}" alt="" onerror="this.closest('figure').remove()"><figcaption>図${i + 1}　出典：${esc(n.source || '')}</figcaption></figure>`).join('')}</div>`;
+}
 function memoHtml(n, x, state) {
   const img = (x && x.img) || n.img, lead = (x && x.desc) || n.desc, ps = (x && x.ps) || [];
   const all = [lead && !ps.includes(lead) ? lead : '', ...ps].filter(Boolean);
@@ -62,7 +69,7 @@ function memoHtml(n, x, state) {
 <dl><dt>案件</dt><dd>${PROJ[hash(n.title) % PROJ.length]}</dd><dt>作成</dt><dd>${esc(settings.me || 'あなた')}</dd><dt>日付</dt><dd>${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}</dd><dt>出典</dt><dd>${esc(n.source || '—')}</dd></dl>
 ${points.length ? `<h3>要点</h3><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
 ${all.length ? `<h3>詳細</h3>${all.map((p) => `<p>${esc(p)}</p>`).join('')}` : ''}
-${img && !settings.hideImg && state === 'done' ? `<h3>参考資料</h3><div class="ref"${bg(img)}></div>` : ''}
+${state === 'done' ? figs(n, x, img) : ''}
 ${state === 'loading' ? '<p class="loading"><span class="spin"></span>資料を読み込んでいます</p><div class="skel"><i></i><i></i><i class="s"></i></div>' : ''}${state === 'fail' ? '<div class="retry">本文を読み込めませんでした。<br><button class="btn sec" data-retry style="margin-top:12px">もう一度読み込む</button></div>' : ''}${state === 'done' && n.link ? `<p class="foot">参照元：${esc(n.source)}　<a href="${esc(n.link)}" target="_blank" rel="noopener">原文</a></p>` : ''}</article></div>`;
 }
 function articleHtml(n, x, state) {
@@ -136,6 +143,12 @@ export function initReader() {
     if (v.k === 'news') render(true);
     else if (v.k === 'article') { const on = toggleLater(v.item); $('readerAction').textContent = on ? '保存済み' : 'あとで読む'; toast(on ? 'あとで読むに保存しました（タスク画面）' : '保存を取り消しました'); }
     else if (v.k === 'videos') { v.manage = !v.manage; if (!v.manage) v.items = null; render(); }
+  });
+  body().addEventListener('click', (e) => {
+    const b = e.target.closest('[data-figs]'); if (!b) return;
+    const box = b.nextElementSibling, open = box.hidden;
+    box.hidden = !open; b.setAttribute('aria-expanded', String(open));
+    if (open) setTimeout(() => b.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   });
   body().addEventListener('click', async (e) => {
     const v = top(); if (!v) return;
