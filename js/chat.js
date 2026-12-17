@@ -71,6 +71,41 @@ const NEWS_SHARE = {
     (a) => `話題の女優・モデルの最新情報を共有します。${q(a)}、すごく可愛くて、ブランドイメージにも合いそうです。`,
     (a, b) => `今週の注目タレントです。${q(a)}と${q(b)}、どちらも今の勢いがすごいので、起用候補リストに入れておきますね。`,
   ],
+  '事件': [
+    (a) => `${greet()}。リスク情報として共有です。${q(a)}、取引先や業界への影響がないか念のため見ておきます。`,
+    (a) => `社会面のニュースです。${q(a)}、コンプライアンス研修の事例にもなりそうです。`,
+    (a, b) => `本日の事件関連です。${q(a)}と${q(b)}、続報が出たらまた共有します。`,
+  ],
+  '事故': [
+    (a) => `${greet()}。総務から交通・災害情報です。${q(a)}、移動のご予定がある方はご注意ください。`,
+    (a) => `念のため共有です。${q(a)}、出張や外出の予定に影響がないか確認をお願いします。`,
+    (a, b) => `事故・災害関連の情報です。${q(a)}と${q(b)}、BCPの観点でも把握しておきます。`,
+  ],
+  '熱愛': [
+    (a) => `${greet()}。芸能ニュースの共有です。${q(a)}、起用中のタレントのイメージにも関わるので念のため。`,
+    (a) => `話題になっている件です。${q(a)}、SNSの反応もかなり大きいみたいです。`,
+    (a, b) => `芸能関連のトピックです。${q(a)}と${q(b)}、広報としても動向を追っておきます。`,
+  ],
+  'ドラマ・映画': [
+    (a) => `${greet()}。ドラマ・映画の話題です。${q(a)}、タイアップ先の候補としても気になっています。`,
+    (a, b) => `今期の注目作の情報です。${q(a)}と${q(b)}、キャストの話題性が高いです。`,
+  ],
+  '配信作品': [
+    (a) => `${greet()}。配信作品のニュースです。${q(a)}、視聴者層がうちのターゲットと重なりそうです。`,
+    (a) => `配信サービスの動きを共有します。${q(a)}、話題になる前に押さえておきたいです。`,
+  ],
+  'クリエイター': [
+    (a) => `${greet()}。クリエイター界隈の話題です。${q(a)}、インフルエンサー施策の参考になりそうです。`,
+    (a) => `TikTok・YouTubeまわりの動きです。${q(a)}、若い層の反応がすごいです。`,
+  ],
+  'セレブコーデ': [
+    (a) => `${greet()}。スタイリングの参考に。${q(a)}、着こなしが素敵で撮影のイメージにも使えそうです。`,
+    (a, b) => `芸能人の私服・コーデ情報です。${q(a)}と${q(b)}、今季のムードがよく出ています。`,
+  ],
+  'プチプラ': [
+    (a) => `${greet()}。プチプラ・量販の新作情報です。${q(a)}、価格帯の割に完成度が高いです。`,
+    (a) => `量販ブランドの動きです。${q(a)}、コラボの売れ方が参考になりそうです。`,
+  ],
   'IT・テック': [
     (a) => `${greet()}。IT系のニュースです。${q(a)}は、社内システムにも関係しそうなので要チェックです。`,
     (a) => `技術動向の共有です。${q(a)}、セキュリティ面も含めて見ておきます。`,
@@ -84,6 +119,7 @@ const NEWS_REACT = {
   'マーケティング部': [(p, i) => `${at(p)} ありがとうございます。${q(i)}、次のキャンペーン案の参考にさせてください。`, (p, i) => `これはターゲット層にも刺さりそうですね。施策に落とし込めるか考えてみます。`, (p, i) => `${at(p)} 共有ありがとうございます。競合の反応も見ておきます。`],
   '経理部': [(p, i) => `${at(p)} ありがとうございます。予算への影響がないか、念のため試算しておきます。`, (p, i) => `${q(i)}、コスト面で気になる点があれば経理からも共有しますね。`, (p, i) => `${at(p)} 共有ありがとうございます。数字の裏付けも確認しておきます。`],
   '企画部': [(p, i) => `${at(p)} ありがとうございます。次の企画会議のテーマになりそうですね。`, (p, i) => `私の方でも関連情報を集めておきます。`, (p, i) => `${q(i)}、数字面も含めて整理してみます。`],
+  '総務部': [(p, i) => `${at(p)} ありがとうございます。社内への周知が必要か確認します。`, (p, i) => `${at(p)} 共有ありがとうございます。${q(i)}、総務でも把握しておきます。`],
   '部長': [(p, i) => `ありがとう。各自、担当領域への影響を見ておいてください。`, (p, i) => `${q(i)}の件は、次回の定例で5分ほど取り上げましょう。`, (p, i) => `${at(p)} まとめありがとう。引き続きよろしく。`, (p, i) => `了解。気になる点があれば早めに共有を。`],
 };
 const NEWS_ASK = [
@@ -133,7 +169,7 @@ const members = (g) => g.members.map(person);
 const bossLast = (a) => { const i = a.findIndex((c) => c.boss); if (i >= 0 && i < a.length - 1) a.push(a.splice(i, 1)[0]); return a; };
 const msg = (pid, text, items) => ({ r: 'bot', f: pid, text, ...(items ? { items } : {}) });
 // 担当ジャンルの記事が取れないときに代わりに使うジャンル
-const FALLBACK = { 'SNS': 'IT・テック', '動画': 'エンタメ', 'コスメ': 'エンタメ', 'ファッション': 'エンタメ', '音楽': 'エンタメ', '女性タレント': 'エンタメ', 'エンタメ': '総合', '経済': '総合', 'IT・テック': '総合' };
+const FALLBACK = { '事件': '総合', '事故': '総合', '熱愛': 'エンタメ', 'ドラマ・映画': 'エンタメ', '配信作品': '動画', 'クリエイター': 'SNS', 'セレブコーデ': 'ファッション', 'プチプラ': 'ファッション', 'SNS': 'IT・テック', '動画': 'エンタメ', 'コスメ': 'エンタメ', 'ファッション': 'エンタメ', '音楽': 'エンタメ', '女性タレント': 'エンタメ', 'エンタメ': '総合', '経済': '総合', 'IT・テック': '総合' };
 async function newsFor(genre, n = 5) {
   let items = []; try { items = await getGenre(genre); } catch {}
   if (items.length < n && FALLBACK[genre]) { try { items = [...items, ...(await getGenre(FALLBACK[genre]))]; } catch {} }
@@ -293,9 +329,9 @@ async function round(id, userTxt, auto) {
   if (userTxt) { typing = { id, f: sharer.id }; refresh(id); }
   try {
     if (c.type === 'd') ms = await dmRound(sharer, userTxt, auto);
-    else if (c.casual) ms = Math.random() < 0.2 ? await groupNews({ ...c }, pick(members(c).filter((x) => ['エンタメ', 'コスメ', 'ファッション', '音楽', '女性タレント'].includes(x.beat))), userTxt) : smallTalk(c, sharer, userTxt);
-    else if (c.id !== 'g-news' && Math.random() < 0.12) ms = smallTalk(c, sharer, userTxt);
-    else ms = (c.id === 'g-news' || Math.random() < (userTxt ? 0.7 : 0.45)) ? await groupNews(c, sharer, userTxt) : groupPj(c, sharer, userTxt);
+    else if (c.casual) ms = Math.random() < 0.2 ? await groupNews({ ...c }, pick(members(c).filter((x) => ['エンタメ', 'コスメ', 'ファッション', '音楽', '女性タレント', 'ドラマ・映画', '配信作品', 'クリエイター', 'セレブコーデ', 'プチプラ', '熱愛'].includes(x.beat))), userTxt) : smallTalk(c, sharer, userTxt);
+    else if (c.id !== 'g-news' && Math.random() < (c.newsOnly ? 0.06 : 0.12)) ms = smallTalk(c, sharer, userTxt);
+    else ms = (c.id === 'g-news' || c.newsOnly || Math.random() < (userTxt ? 0.7 : 0.45)) ? await groupNews(c, sharer, userTxt) : groupPj(c, sharer, userTxt);
   } catch { ms = []; }
   if (!ms.length && userTxt) ms = [msg(sharer.id, `${atMe()} 承知しました。確認して後ほどご連絡します。`)];
   queue.push(...ms.map((m) => ({ id, m }))); save('queue', queue); busy = false; reveal();
@@ -382,9 +418,9 @@ export function ping(pid, text, delay = 20000) {
 }
 /* ---------- ユーザーの好みに合わせた比重 ---------- */
 // 好き：音楽・ファッション・コスメ・タレント・ドラマ映画・SNS／ほぼ不要：経済・IT・ゲーム／知っておく枠は控えめ
-const PREF = { '音楽': 3, 'ファッション': 3, '女性タレント': 3, 'コスメ': 2.6, 'エンタメ': 2.6, 'SNS': 2.2, '動画': 1.8, '総合': 0.6, '経済': 0.5, 'IT・テック': 0.4, 'スポーツ': 0, 'ゲーム': 0 };
+const PREF = { '音楽': 3, 'ファッション': 3, '女性タレント': 3, 'セレブコーデ': 2.8, 'プチプラ': 2.4, 'コスメ': 2.6, 'エンタメ': 2.6, 'ドラマ・映画': 2.6, '配信作品': 2.6, 'SNS': 2.2, 'クリエイター': 2.2, '動画': 1.8, '熱愛': 1.4, '事件': 1, '事故': 0.8, '総合': 0.6, '経済': 0.5, 'IT・テック': 0.4, 'スポーツ': 0, 'ゲーム': 0 };
 const wPick = (arr) => { const w = arr.map((p) => (PREF[p.beat] ?? 1) + 0.05); let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < arr.length; i++) if ((r -= w[i]) <= 0) return arr[i]; return arr[arr.length - 1]; };
-function autoPick() { const r = Math.random(); if (r < 0.2) return 'g-news'; if (r < 0.35) return 'g-chat'; if (r < 0.58) return pick(GROUPS.filter((g) => g.id !== 'g-news' && g.id !== 'g-chat')).id; return 'd-' + wPick(CAST.filter((c) => !c.boss || Math.random() < 0.3)).id; }
+function autoPick() { const r = Math.random(); if (r < 0.12) return 'g-news'; if (r < 0.25) return 'g-chat'; if (r < 0.45) return pick(GROUPS.filter((g) => g.newsOnly && g.id !== 'g-money')).id; if (r < 0.58) return pick(GROUPS.filter((g) => g.id !== 'g-news' && g.id !== 'g-chat' && (!g.newsOnly || g.id === 'g-money'))).id; return 'd-' + wPick(CAST.filter((c) => !c.boss || Math.random() < 0.3)).id; }
 function tick() {
   if (!settings.auto || document.hidden || busy || queue.length || pending.length) return;
   if (nudge()) return;

@@ -16,6 +16,17 @@ export const FEEDS = {
   'ファッション': ['https://www.wwdjapan.com/feed', 'https://www.fashion-press.net/news/rss', YH('entertainment'), YH('business')],
   '音楽': ['https://realsound.jp/feed', 'https://natalie.mu/music/feed/news', YH('entertainment')],
   '女性タレント': ['https://mdpr.jp/rss/export/mdpr-topics.xml', YH('entertainment'), 'https://realsound.jp/feed'],
+  // ニュースデスク（総合を分担）
+  '事件': [YH('domestic'), YH('top-picks')],
+  '事故': [YH('domestic'), YH('top-picks')],
+  '熱愛': [YH('entertainment'), 'https://mdpr.jp/rss/export/mdpr-topics.xml'],
+  // エンタメ・SNS
+  'ドラマ・映画': [YH('entertainment'), 'https://realsound.jp/feed', 'https://mdpr.jp/rss/export/mdpr-topics.xml'],
+  '配信作品': ['https://av.watch.impress.co.jp/data/rss/1.0/avw/feed.rdf', YH('entertainment'), 'https://realsound.jp/feed', 'https://www.gizmodo.jp/index.xml'],
+  'クリエイター': [YH('entertainment'), YH('it'), 'https://gaiax-socialmedialab.jp/feed', 'https://realsound.jp/feed'],
+  // ファッション・コスメ
+  'セレブコーデ': ['https://mdpr.jp/rss/export/mdpr-topics.xml', 'https://www.fashion-press.net/news/rss', 'https://www.wwdjapan.com/feed', YH('entertainment')],
+  'プチプラ': ['https://www.fashion-press.net/news/rss', 'https://www.wwdjapan.com/feed', YH('business'), 'https://www.lifehacker.jp/feed/index.xml'],
 };
 // 会社の端末で開いても困らないよう、どのジャンルでも除外する記事
 const NG_ALL = /グラビア|水着|ビキニ|写真集|下着|ランジェリー|袋とじ/;
@@ -32,6 +43,14 @@ const TOPIC = {
     ng: /逮捕|容疑|殺害|殺人|死亡|事故|不倫|離婚|熱愛|交際|破局|炎上|書類送検|暴行|詐欺|盗/ },
   '経済': { re: /税|社会保険|年金|物価|値上げ|値下げ|金利|日銀|円安|円高|給付|手当|補助金|制度|改正|最低賃金|賃上げ|ボーナス|NISA|iDeCo|保険料|電気代|ガス代|ガソリン|家計|住宅ローン|ふるさと納税|消費税|インボイス/ },
   'IT・テック': { re: /AI|人工知能|生成AI|ChatGPT|OpenAI|Anthropic|Claude|Gemini|Copilot|LLM|大規模言語モデル|AIエージェント/ },
+  '事件': { re: /逮捕|容疑|事件|送検|起訴|判決|捜査|詐欺|窃盗|強盗|被害届|不正|横領|情報流出|サイバー攻撃/, ng: /わいせつ|性的|性被害|盗撮/ },
+  '事故': { re: /事故|衝突|火災|転落|脱線|運休|遅延|運転見合わせ|故障|災害|地震|津波|台風|豪雨|大雪|停電|断水|搬送|避難/ },
+  '熱愛': { re: /熱愛|交際|結婚|入籍|離婚|破局|不倫|密会|デート|お泊まり|妊娠|第1子|第一子|出産|恋人|カップル|プロポーズ/, ng: /わいせつ|性的/ },
+  'ドラマ・映画': { re: /ドラマ|映画|主演|キャスト|公開|興行|朝ドラ|大河|月9|劇場版|続編|実写化|クランクイン|予告|出演決定/ },
+  '配信作品': { re: /Netflix|ネトフリ|Prime Video|アマプラ|Disney\+|ディズニープラス|U-NEXT|Hulu|ABEMA|TVer|Lemino|独占配信|配信開始|配信決定|シーズン/, keep: /av\.watch/ },
+  'クリエイター': { re: /YouTuber|ユーチューバー|YouTube|VTuber|Vtuber|ホロライブ|にじさんじ|TikTok|ティックトック|TikToker|インフルエンサー|配信者|ショート動画|登録者|再生回数/ },
+  'セレブコーデ': { re: /私服|コーデ|着こなし|スタイリング|オフショット|衣装|ドレス|ルック|ファッション|美脚|スタイル抜群|おしゃれ|オシャレ/ },
+  'プチプラ': { re: /ユニクロ|UNIQLO|GU|ジーユー|ZARA|しまむら|無印|H&M|プチプラ|ワークマン|3COINS|スリーコインズ|ダイソー|100均|ニトリ|コラボ/ },
   // ゲームはスマホのみ（据え置き・携帯機・PCは除外）
   'ゲーム': { re: /スマホ|スマートフォン|アプリ|iOS|iPhone|Android|モバイル|ガチャ|事前登録|App Store|Google Play|ソシャゲ|基本プレイ無料|リリース|配信開始|周年/,
     ng: /Switch|スイッチ|PS5|PS4|プレイステーション|PlayStation|Xbox|Steam|PCゲーム|ゲーミングPC|Nintendo|任天堂の新型|携帯ゲーム機|グラボ|GPU/ },
@@ -39,6 +58,7 @@ const TOPIC = {
 };
 // ジャンル内で優先する／後回しにする話題（ヒアリング結果）
 const BOOST = {
+  'ファッション': { up: /ジルサンダー|JIL SANDER|コレクション|ランウェイ|メゾン|ハイブランド|プラダ|シャネル|ディオール|ヴィトン|エルメス|グッチ|ロエベ|セリーヌ|ボッテガ|ミュウミュウ|サンローラン|バレンシアガ|クリエイティブ・ディレクター/, down: /ユニクロ|GU|しまむら|ワークマン/ },
   '音楽': { up: /Nissy|西島隆弘|AAA|ダンス|J-POP|BE:FIRST|Da-iCE|三浦大知|SKY-HI|EXILE|三代目|LDH|BMSG|JO1|INI|Travis Japan|Snow Man|SixTONES|ボーイズグループ|ダンスボーカル|振り付け/, down: /演歌|クラシック|吹奏楽|握手会/ },
   '女性タレント': { up: /出演|主演|起用|アンバサダー|CM|広告|ブランド|ドラマ|映画|舞台|ミューズ|イメージキャラクター|表紙/, down: /握手|卒業|生誕祭|総選挙/ },
   'エンタメ': { up: /Netflix|ネトフリ|配信|ドラマ|映画|主演|キャスト|バズ|話題|SNS|TikTok|YouTube|VTuber|YouTuber/ },
@@ -123,7 +143,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const feedCache = load('feeds', {});
 // 絞り込み条件を変えたジャンルは、保存済みの一覧を一度だけ捨てる
-if (load('feedsV', 0) < 3) { for (const g of ['ゲーム', '総合', '経済', 'IT・テック', '音楽', '女性タレント', 'エンタメ', 'SNS', '動画']) delete feedCache[g]; save('feeds', feedCache); save('feedsV', 3); }
+if (load('feedsV', 0) < 4) { for (const g of ['ファッション', 'ゲーム', '総合', '経済', 'IT・テック', '音楽', '女性タレント', 'エンタメ', 'SNS', '動画']) delete feedCache[g]; save('feeds', feedCache); save('feedsV', 4); }
 const inflightG = {};
 export const isFresh = (g) => { const c = feedCache[g]; return !!(c && c.items.length && Date.now() - c.at < 10 * 60000); };
 export const cachedGenre = (g) => (feedCache[g] && feedCache[g].items) || [];

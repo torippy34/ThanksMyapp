@@ -40,7 +40,7 @@ export const greet = () => (new Date().getHours() < 11 ? 'おはようござい�
 
 // 設定（表示名・自動会話）
 const old = (() => { try { return JSON.parse(localStorage.getItem('tb_v1cs') || '{}'); } catch { return {}; } })();
-export const settings = { me: old.me || 'あなた', auto: true, iv: 5, keywords: [{ k: 'Nissy', p: 'ono' }, { k: '松岡茉優', p: 'mizuno' }, { k: '齋藤飛鳥', p: 'mizuno' }, { k: 'ジルサンダー', p: 'mizuno' }, { k: 'Netflix', p: 'fujisaki' }], ...load('settings', {}) };
+export const settings = { me: old.me || 'あなた', auto: true, iv: 5, keywords: [{ k: 'Nissy', p: 'ono' }, { k: '松岡茉優', p: 'mizuno' }, { k: '齋藤飛鳥', p: 'mizuno' }, { k: 'ジルサンダー', p: 'mizuno' }, { k: 'Netflix', p: 'nishimura' }], ...load('settings', {}) };
 export const saveSettings = () => save('settings', settings);
 // 好みの見直し（2026/12）：追いかけるキーワードを足す（既に登録・削除済みなら触らない）
 if (!settings.kwV2) {
@@ -48,6 +48,8 @@ if (!settings.kwV2) {
   settings.keywords = [...(settings.keywords || []), ...add.filter((a) => !(settings.keywords || []).some((x) => x.k.toLowerCase() === a.k.toLowerCase()))];
   settings.kwV2 = 1; saveSettings();
 }
+// 担当替え：Netflix は配信作品担当の西村さんへ
+if (!settings.kwV3) { for (const x of settings.keywords || []) if (x.k.toLowerCase() === 'netflix' && x.p === 'fujisaki') x.p = 'nishimura'; settings.kwV3 = 1; saveSettings(); }
 
 // アイコン（線の太さ・角を統一）
 const s = (d, w = 20, sw = 1.9) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;

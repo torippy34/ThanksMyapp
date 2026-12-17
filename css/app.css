@@ -107,6 +107,7 @@ svg{display:block;flex:none}
 .av.solid.t0{background:linear-gradient(160deg,#5b8cff,#2f6bff)}.av.solid.t1{background:linear-gradient(160deg,#3fc495,#1d9a72)}
 .av.solid.t2{background:linear-gradient(160deg,#9a7bff,#6c4cf0)}.av.solid.t3{background:linear-gradient(160deg,#ffb547,#f08c00)}
 .av.solid.t6{background:linear-gradient(160deg,#3dbbe0,#138cb8)}
+.av.solid.t4{background:linear-gradient(160deg,#ff86a8,#e84a78)}.av.solid.t5{background:linear-gradient(160deg,#8a98b0,#4f5d75)}.av.solid.t7{background:linear-gradient(160deg,#d3ad70,#a47a36)}
 
 /* ---------- conversation list ---------- */
 .conv{grid-template-columns:auto minmax(0,1fr);--inset:80px;padding:11px 16px}
