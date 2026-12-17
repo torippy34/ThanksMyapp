@@ -130,8 +130,11 @@ const SEND_AUTO = { news: ['最新の動向、共有お願いできますか？'
 const members = (g) => g.members.map(person);
 const bossLast = (a) => { const i = a.findIndex((c) => c.boss); if (i >= 0 && i < a.length - 1) a.push(a.splice(i, 1)[0]); return a; };
 const msg = (pid, text, items) => ({ r: 'bot', f: pid, text, ...(items ? { items } : {}) });
+// 担当ジャンルの記事が取れないときに代わりに使うジャンル
+const FALLBACK = { 'SNS': 'IT・テック', '動画': 'エンタメ', 'コスメ': 'エンタメ', 'ファッション': 'エンタメ', '音楽': 'エンタメ', '女性タレント': 'エンタメ', 'エンタメ': '総合', '経済': '総合', 'IT・テック': '総合' };
 async function newsFor(genre, n = 5) {
   let items = []; try { items = await getGenre(genre); } catch {}
+  if (items.length < n && FALLBACK[genre]) { try { items = [...items, ...(await getGenre(FALLBACK[genre]))]; } catch {} }
   const seen = new Set(Object.values(state).flatMap((s) => s.msgs.flatMap((m) => (m.items || []).map((x) => x.title))));
   let pool = items.filter((x) => !seen.has(x.title)); if (pool.length < n) pool = items;
   return shuffle(pool.slice(0, 14)).slice(0, n);
@@ -163,25 +166,30 @@ function dmLines(p, it, fixed) {
   for (const l of lines) { if (typeof l === 'string') out.push(msg(p.id, l)); else if (out.length && l.card) out[out.length - 1].items = [l.card]; else if (out.length && l.ev) out[out.length - 1].ev = l.ev; }
   return out;
 }
-async function dmRound(p, userTxt) {
+async function dmRound(p, userTxt, auto) {
   if (userTxt) {
     const out = [msg(p.id, pick(DM_ACK))];
-    if (!p.boss && Math.random() < 0.35) { const its = await newsFor(p.beat, 1); if (its[0]) { prefetch(its); out.push(msg(p.id, 'ちなみに、こちらの記事はご覧になりましたか？', its)); } }
+    if (!p.boss && (auto || Math.random() < 0.6)) { const its = await newsFor(p.beat, 2); if (its[0]) { prefetch(its); out.push(msg(p.id, pick(['ちなみに、こちらの記事はご覧になりましたか？', `あと、${TOPIC_WORD[p.beat] || '最近'}の話題で気になったものを共有しますね。`, 'ついでに、これも面白かったので置いておきます。']), its)); } }
     return out;
+  }
+  // 担当のある人は、個人チャットでも7割は担当ジャンルの記事を送ってくる
+  if (!p.boss && Math.random() < 0.7) {
+    const its = await newsFor(p.beat, 1 + Math.floor(Math.random() * 2));
+    if (its[0]) { prefetch(its); return [msg(p.id, shareText(p, its[0], its[1]) + pick(['', ` ${me()}さんの意見も聞きたいです。`, ' お時間あるときにどうぞ。']), its)]; }
   }
   const its = await newsFor(p.beat, 1); if (its[0]) prefetch(its);
   return dmLines(p, its[0]);
 }
 
 /* ---------- 進行 ---------- */
-async function round(id, userTxt) {
+async function round(id, userTxt, auto) {
   if (busy || queue.length) return;
   busy = true; lastRound = Date.now(); save('lastRound', lastRound);
   const c = conv(id); let ms = [];
   const sharer = c.type === 'd' ? person(c.pid) : pick(members(c).filter((x) => !x.boss));
   if (userTxt) { typing = { id, f: sharer.id }; refresh(id); }
   try {
-    if (c.type === 'd') ms = await dmRound(sharer, userTxt);
+    if (c.type === 'd') ms = await dmRound(sharer, userTxt, auto);
     else ms = (c.id === 'g-news' || Math.random() < (userTxt ? 0.7 : 0.45)) ? await groupNews(c, sharer, userTxt) : groupPj(c, sharer, userTxt);
   } catch { ms = []; }
   if (!ms.length && userTxt) ms = [msg(sharer.id, `${atMe()} 承知しました。確認して後ほどご連絡します。`)];
@@ -210,7 +218,7 @@ async function reveal() {
   }
   revealing = false; refresh(current);
 }
-function autoPick() { const r = Math.random(); if (r < 0.25) return 'g-news'; if (r < 0.6) return pick(GROUPS.slice(1)).id; return 'd-' + pick(CAST).id; }
+function autoPick() { const r = Math.random(); if (r < 0.25) return 'g-news'; if (r < 0.55) return pick(GROUPS.slice(1)).id; return 'd-' + pick(CAST.filter((c) => !c.boss || Math.random() < 0.3)).id; }
 function tick() { if (!settings.auto || document.hidden || busy || queue.length) return; if (Date.now() - lastRound >= settings.iv * 60000) round(autoPick()); }
 export function talkNow() { if (busy || queue.length) { toast('会話の途中です'); return; } round(autoPick()); }
 
@@ -318,10 +326,11 @@ export function initChat() {
   $('composer').addEventListener('submit', (e) => {
     e.preventDefault(); if (!current || busy || queue.length) return;
     const c = conv(current);
-    const txt = $('composerInput').value.trim() || pick(SEND_AUTO[c.id === 'g-news' ? 'news' : c.type]);
+    const typed = $('composerInput').value.trim(), auto = !typed;
+    const txt = typed || pick(SEND_AUTO[c.id === 'g-news' ? 'news' : c.type]);
     $('composerInput').value = '';
     S(current).msgs.push({ r: 'me', text: txt, ts: Date.now() }); persist();
-    renderThread('jump'); round(current, txt);
+    renderThread('jump'); round(current, txt, auto);
   });
   if (queue.length) setTimeout(reveal, 600);
   setTimeout(() => { if (!S('g-news').msgs.length && !busy && !queue.length) round('g-news'); }, 1600);
