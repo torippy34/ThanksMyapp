@@ -57,6 +57,8 @@ function source(t) {
   if (/markezine/i.test(t)) return 'MarkeZine';
   if (/av watch/i.test(t)) return 'AV Watch';
   if (/real ?sound|リアルサウンド/i.test(t)) return 'リアルサウンド';
+  if (/google/i.test(t)) return 'Google';
+  if (/bing/i.test(t)) return 'Bing';
   if (/wwd/i.test(t)) return 'WWDJAPAN';
   if (/fashion ?press|ファッションプレス/i.test(t)) return 'ファッションプレス';
   if (/natalie|ナタリー/i.test(t)) return '音楽ナタリー';
@@ -67,9 +69,16 @@ function parseDate(s) { if (!s) return 0; let t = Date.parse(s); if (isNaN(t)) t
 function norm(it, src) {
   const e = it.enclosure || {}, el = okUrl(e.link || e.url);
   const img = okUrl(it.thumbnail) || (el && /image|\.(jpe?g|png|webp)/i.test((e.type || '') + el) ? el : '') || okUrl(firstImg(it.content) || firstImg(it.description));
-  const link = okUrl(it.link);
+  let raw = String(it.link || '').trim();
+  const wrapped = raw.match(/[?&]url=([^&]+)/);
+  if (/bing\.com\/news\/apiclick/i.test(raw) && wrapped) raw = decodeURIComponent(wrapped[1]);
+  raw = raw.replace(/^http:\/\//, 'https://');
+  const link = okUrl(raw);
   const vid = (link.match(/[?&]v=([\w-]{11})/) || String(it.guid || '').match(/video:([\w-]{11})/) || [])[1] || '';
-  return { title: text(it.title), link, ts: parseDate(it.pubDate), desc: text(it.description || it.content).replace(/続きを読む.*$/, '').slice(0, 400), img, source: src, vid, author: text(it.author || '') };
+  let title = text(it.title);
+  if (/google/i.test(src)) { const m = title.match(/^(.*)\s+-\s+([^-]{2,30})$/); if (m) { title = m[1]; src = m[2]; } }
+  if (/bing/i.test(src)) src = text(it.source || it.author || '') || 'ニュース';
+  return { title, link, ts: parseDate(it.pubDate), desc: text(it.description || it.content).replace(/続きを読む.*$/, '').slice(0, 400), img, source: src, vid, author: text(it.author || '') };
 }
 function parseXml(x) {
   const d = new DOMParser().parseFromString(x, 'text/xml');
@@ -79,9 +88,10 @@ function parseXml(x) {
     const g = (s) => { const n = e.getElementsByTagName(s)[0]; return n ? n.textContent : ''; };
     const enc = e.getElementsByTagName('enclosure')[0];
     const mt = e.getElementsByTagName('media:thumbnail')[0] || e.getElementsByTagName('media:content')[0];
+    const bimg = g('News:Image');
     const ln = e.getElementsByTagName('link')[0];
     const vid = g('yt:videoId');
-    return norm({ title: g('title'), link: vid ? 'https://www.youtube.com/watch?v=' + vid : ln ? (ln.getAttribute('href') || ln.textContent) : '', pubDate: g('pubDate') || g('published') || g('updated'), description: g('description') || g('summary') || g('media:description'), content: g('content:encoded'), thumbnail: mt ? mt.getAttribute('url') : '', enclosure: enc ? { link: enc.getAttribute('url'), type: enc.getAttribute('type') } : null, author: g('name') }, src);
+    return norm({ title: g('title'), link: vid ? 'https://www.youtube.com/watch?v=' + vid : ln ? (ln.getAttribute('href') || ln.textContent) : '', pubDate: g('pubDate') || g('published') || g('updated'), description: g('description') || g('summary') || g('media:description'), content: g('content:encoded'), thumbnail: mt ? mt.getAttribute('url') : (bimg ? bimg.replace(/&amp;/g, '&') + (bimg.includes('?') ? '&w=400' : '') : ''), source: g('News:Source') || g('source'), enclosure: enc ? { link: enc.getAttribute('url'), type: enc.getAttribute('type') } : null, author: g('name') }, src);
   });
 }
 // RSS変換サービスと中継サービスを同時に試し、早い方を使う
@@ -201,4 +211,33 @@ export async function resolveChannel(s) {
   if (!id) throw new Error('notfound');
   if (!name) { try { const v = await getFeed('https://www.youtube.com/feeds/videos.xml?channel_id=' + id); name = (v[0] && v[0].author) || 'チャンネル'; } catch { name = 'チャンネル'; } }
   return { id, name: text(name) };
+}
+
+/* ---------- 好きなキーワードのニュース ---------- */
+// 別名でも拾えるように（例：Nissy＝西島隆弘）
+const ALIAS = { 'nissy': ['西島隆弘', 'Nissy'], '齋藤飛鳥': ['齋藤飛鳥', '斎藤飛鳥'] };
+const kwCache = load('kwnews', {});
+const inflightK = {};
+export function kwTerms(k) { return ALIAS[k.toLowerCase()] || ALIAS[k] || [k]; }
+export function getKeyword(k, force) {
+  const c = kwCache[k];
+  if (!force && c && c.items.length && Date.now() - c.at < 20 * 60000) return Promise.resolve(c.items);
+  if (inflightK[k]) return inflightK[k];
+  return (inflightK[k] = (async () => {
+    const terms = kwTerms(k), q = encodeURIComponent(terms.join(' OR '));
+    const urls = [`https://www.bing.com/news/search?q=${q}&format=rss&setlang=ja&cc=JP`, `https://news.google.com/rss/search?q=${q}&hl=ja&gl=JP&ceid=JP:ja`];
+    const rs = await Promise.allSettled(urls.map(getFeed));
+    const re = new RegExp(terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i');
+    // 取得済みの一般ニュースからも拾う
+    const local = Object.values(feedCache).flatMap((x) => x.items);
+    const seen = new Set(), items = [];
+    for (const it of [...rs.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])), ...local]) {
+      if (!it.title || seen.has(it.title) || !re.test(it.title + ' ' + it.desc) || NG_ALL.test(it.title)) continue;
+      seen.add(it.title); items.push(it);
+    }
+    items.sort((a, b) => b.ts - a.ts);
+    if (!items.length) { if (c) return c.items; return []; }
+    kwCache[k] = { at: Date.now(), items: items.slice(0, 20) }; save('kwnews', kwCache);
+    return kwCache[k].items;
+  })().finally(() => delete inflightK[k]));
 }

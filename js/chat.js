@@ -1,9 +1,10 @@
 // チャット：グループと個人。メンバーが自動で会話を進める
 import { $, esc, load, save, pick, shuffle, sleep, cut, hm, dayKey, dayLabel, when, greet, settings, ICON } from './util.js';
 import { CAST, GROUPS, CONVS, conv, person, avatar } from './people.js';
-import { getGenre, prefetch } from './feeds.js';
+import { getGenre, prefetch, getKeyword } from './feeds.js';
 import { openPanel, closePanel, panelOpen, banner, setBadge, toast } from './ui.js';
 import { openArticle } from './reader.js';
+import { bump } from './store.js';
 import { addEvent, at as atTime, nextWeekday, nextWorkday, dayWord, focusEvent, evLabel } from './calendar.js';
 
 /* ---------- 状態 ---------- */
@@ -140,7 +141,26 @@ async function newsFor(genre, n = 5) {
   let pool = items.filter((x) => !seen.has(x.title)); if (pool.length < n) pool = items;
   return shuffle(pool.slice(0, 14)).slice(0, n);
 }
+/* ---------- 好きなキーワードの記事 ---------- */
+const honor = (k) => (/^[A-Za-z0-9]/.test(k) ? k : `${k}さん`);
+const KW_SHARE = {
+  'ファッション': [(k, a) => `${honor(k)}、相変わらずオシャレですね…！${q(a)}、スタイリングがすごく参考になります。`, (k, a) => `${honor(k)}の最新情報です。${q(a)}、着こなしが本当に素敵で、撮影の参考にしたいです。`],
+  '音楽': [(k, a) => `${k}の新しい情報です！${q(a)}、${me()}さんも好きでしたよね？`, (k, a) => `${k}の話題がありました。${q(a)}、タイアップの候補としても気になります。`],
+  '女性タレント': [(k, a) => `${honor(k)}の最新ニュースです。${q(a)}、雰囲気がとても素敵です。`],
+  '_': [(k, a) => `${k}の話題がありました。${q(a)}、チェックしておいてください！`, (k, a) => `${me()}さん、${k}のニュースが出てましたよ。${q(a)}`],
+};
+const kwShare = (p, k, a) => pick(KW_SHARE[p.beat] || KW_SHARE['_'])(k, a);
+async function kwNews(p, n) {
+  const ks = (settings.keywords || []).filter((x) => x.p === p.id); if (!ks.length) return null;
+  const k = pick(ks).k; let items = [];
+  try { items = await getKeyword(k); } catch {}
+  const seen = new Set(Object.values(state).flatMap((s) => s.msgs.flatMap((m) => (m.items || []).map((x) => x.title))));
+  let pool = items.filter((x) => !seen.has(x.title)); if (pool.length < n) pool = items;
+  const its = shuffle(pool.slice(0, 8)).slice(0, n);
+  return its.length ? { k, its } : null;
+}
 async function groupNews(g, sharer, userTxt) {
+  if (Math.random() < 0.35) { const kn = await kwNews(sharer, 3); if (kn) { prefetch(kn.its); const out = [msg(sharer.id, (userTxt ? `${atMe()} 承知しました。` : '') + kwShare(sharer, kn.k, kn.its[0]), kn.its)]; const { b } = cast(g, sharer); if (b) out.push(msg(b.id, pick([`${at(sharer.id)} 私も好きです！`, `${at(sharer.id)} ありがとうございます、あとで読みます。`, '話題になってますよね。']))); return out; } }
   const its = await newsFor(sharer.beat); if (!its.length) return groupPj(g, sharer, userTxt);
   prefetch(its);
   const lead = userTxt ? `${atMe()} 承知しました。` : '';
@@ -241,7 +261,10 @@ async function dmRound(p, userTxt, auto) {
   if (userTxt) {
     const last = [...S('d-' + p.id).msgs].reverse().find((m) => m.r === 'bot');
     const out = [msg(p.id, pick(last && last.casual ? DM_CASUAL_ACK : DM_ACK))];
-    if (!p.boss && (auto || Math.random() < 0.6)) { const its = await newsFor(p.beat, 2); if (its[0]) { prefetch(its); out.push(msg(p.id, pick(['ちなみに、こちらの記事はご覧になりましたか？', `あと、${TOPIC_WORD[p.beat] || '最近'}の話題で気になったものを共有しますね。`, 'ついでに、これも面白かったので置いておきます。']), its)); } }
+    if (!p.boss && (auto || Math.random() < 0.6)) {
+      const kn = Math.random() < 0.6 ? await kwNews(p, 2) : null;
+      if (kn) { prefetch(kn.its); out.push(msg(p.id, kwShare(p, kn.k, kn.its[0]), kn.its)); return out; }
+      const its = await newsFor(p.beat, 2); if (its[0]) { prefetch(its); out.push(msg(p.id, pick(['ちなみに、こちらの記事はご覧になりましたか？', `あと、${TOPIC_WORD[p.beat] || '最近'}の話題で気になったものを共有しますね。`, 'ついでに、これも面白かったので置いておきます。']), its)); } }
     return out;
   }
   // ときどきプライベートな話題
@@ -250,6 +273,8 @@ async function dmRound(p, userTxt, auto) {
     for (const l of lines) { if (typeof l === 'string') out.push(Object.assign(msg(p.id, l), { casual: true })); else if (out.length && l.ev) out[out.length - 1].ev = l.ev; }
     return out;
   }
+  // 好きなキーワードの担当なら、その記事を優先して送ってくる
+  if (Math.random() < 0.55) { const kn = await kwNews(p, 2); if (kn) { prefetch(kn.its); return [msg(p.id, `${greet()}。` + kwShare(p, kn.k, kn.its[0]), kn.its)]; } }
   // 担当のある人は、個人チャットでも多くの場合、担当ジャンルの記事を送ってくる
   if (!p.boss && Math.random() < 0.65) {
     const its = await newsFor(p.beat, 1 + Math.floor(Math.random() * 2));
@@ -273,7 +298,7 @@ async function round(id, userTxt, auto) {
     else ms = (c.id === 'g-news' || Math.random() < (userTxt ? 0.7 : 0.45)) ? await groupNews(c, sharer, userTxt) : groupPj(c, sharer, userTxt);
   } catch { ms = []; }
   if (!ms.length && userTxt) ms = [msg(sharer.id, `${atMe()} 承知しました。確認して後ほどご連絡します。`)];
-  queue = ms.map((m) => ({ id, m })); save('queue', queue); busy = false; reveal();
+  queue.push(...ms.map((m) => ({ id, m }))); save('queue', queue); busy = false; reveal();
 }
 async function reveal() {
   if (revealing) return; revealing = true;
@@ -299,8 +324,47 @@ async function reveal() {
   revealing = false; refresh(current);
   if (pending.length) { const [id, t, a] = pending.shift(); setTimeout(() => round(id, t, a), 600); }
 }
+/* ---------- 勤務時間に合わせた動き ---------- */
+// 平日9〜18時は活発、昼休みは雑談多め、夜・早朝・休日は静か
+function mood() {
+  const d = new Date(), h = d.getHours() + d.getMinutes() / 60, we = d.getDay() === 0 || d.getDay() === 6;
+  if (we) return { rate: 0.2, casual: true };
+  if (h >= 12 && h < 13) return { rate: 0.8, lunch: true };
+  if (h >= 9 && h < 18.5) return { rate: 1 };
+  if (h >= 8 && h < 21) return { rate: 0.45, casual: Math.random() < 0.6 };
+  return { rate: 0.15, casual: true };
+}
+function autoPickFor(md) {
+  if (md.lunch && Math.random() < 0.55) return 'g-chat';
+  if (md.casual) return Math.random() < 0.5 ? 'g-chat' : 'd-' + pick(CAST.filter((c) => !c.boss)).id;
+  return autoPick();
+}
+// メンションに返事をしないまま25分たつと、一度だけ催促が来る
+const NUDGE = [() => `${atMe()} 先ほどの件、お手すきの際にご確認いただけますか？`, () => `${atMe()} お忙しいところすみません、先ほどの件いかがでしょう？`, () => `${atMe()} 念のためのリマインドです。急ぎではないので、確認だけお願いします！`];
+function nudge() {
+  if (mood().rate < 1) return false;
+  for (const c of CONVS) {
+    const ms = S(c.id).msgs; let i = ms.length - 1;
+    for (; i >= 0; i--) if (ms[i].r === 'me' || (ms[i].r === 'bot' && ms[i].text.includes('@' + me()))) break;
+    const m = ms[i];
+    if (!m || m.r !== 'bot' || m.nudged || Date.now() - m.ts < 25 * 60000 || Date.now() - m.ts > 6 * 3600000) continue;
+    m.nudged = true; persist();
+    queue.push({ id: c.id, m: msg(m.f, pick(NUDGE)()) }); save('queue', queue); reveal();
+    return true;
+  }
+  return false;
+}
+// メールの返信などをきっかけに、個人チャットへ一言届ける
+export function ping(pid, text, delay = 20000) {
+  setTimeout(() => { queue.push({ id: 'd-' + pid, m: msg(pid, text) }); save('queue', queue); reveal(); }, delay);
+}
 function autoPick() { const r = Math.random(); if (r < 0.2) return 'g-news'; if (r < 0.35) return 'g-chat'; if (r < 0.58) return pick(GROUPS.filter((g) => g.id !== 'g-news' && g.id !== 'g-chat')).id; return 'd-' + pick(CAST.filter((c) => !c.boss || Math.random() < 0.3)).id; }
-function tick() { if (!settings.auto || document.hidden || busy || queue.length || pending.length) return; if (Date.now() - lastRound >= settings.iv * 60000) round(autoPick()); }
+function tick() {
+  if (!settings.auto || document.hidden || busy || queue.length || pending.length) return;
+  if (nudge()) return;
+  const md = mood();
+  if (Date.now() - lastRound >= settings.iv * 60000 / md.rate) round(autoPickFor(md));
+}
 export function talkNow() { if (busy || queue.length) { toast('会話の途中です'); return; } round(autoPick()); }
 
 /* ---------- 一覧 ---------- */
@@ -409,7 +473,7 @@ export function initChat() {
     const typed = $('composerInput').value.trim(), auto = !typed;
     const txt = typed || pick(SEND_AUTO[c.casual ? 'casual' : c.id === 'g-news' ? 'news' : c.type]);
     $('composerInput').value = '';
-    S(current).msgs.push({ r: 'me', text: txt, ts: Date.now() }); persist();
+    S(current).msgs.push({ r: 'me', text: txt, ts: Date.now() }); persist(); bump('sent');
     renderThread('jump');
     if (busy || queue.length) pending.push([current, txt, auto]); else round(current, txt, auto);
   });

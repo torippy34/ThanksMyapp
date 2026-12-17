@@ -2,7 +2,9 @@
 import { $, esc, load, save, dateJa, dayKey, ICON } from './util.js';
 import { GENRES } from './feeds.js';
 import { openSheet, closeSheets, toast } from './ui.js';
-import { openNews, openVideos, openClips } from './reader.js';
+import { openNews, openVideos, openClips, openArticle } from './reader.js';
+import { laterList, markRead, removeLater, onStore, weekStats, bump } from './store.js';
+import { ago } from './util.js';
 
 const DEF = [
   { n: '業界ニュースの精読', k: 'n:総合', c: '情報収集', p: 2 },
@@ -38,6 +40,19 @@ export function render() {
   $('taskList').innerHTML = html || '<li class="empty">該当するタスクはありません</li>';
   const left = tasks.filter((t) => !done.ids.includes(t.n)).length;
   $('taskDate').textContent = `${dateJa()}・残り${left}件`;
+  renderReport(); renderLater();
+}
+function renderReport() {
+  const s = weekStats(), d = new Date(); d.setDate(d.getDate() - d.getDay());
+  const e = new Date(d); e.setDate(d.getDate() + 6);
+  const n = [['read', '読んだ資料'], ['mails', '確認したメール'], ['sent', 'チャット送信'], ['tasks', '完了タスク']];
+  $('report').innerHTML = `<h3><span>今週の業務レポート</span><span>${d.getMonth() + 1}/${d.getDate()}〜${e.getMonth() + 1}/${e.getDate()}</span></h3><div class="nums">${n.map(([k, l]) => `<div><b>${s[k] || 0}</b><small>${l}</small></div>`).join('')}</div>`;
+}
+function renderLater() {
+  const L = laterList();
+  $('laterList').innerHTML = L.length ? L.map((x, i) => `<li><div class="cell later${x.read ? ' done' : ''}"><button class="chk" data-lr="${i}" aria-label="既読にする">${ICON.check.replace('currentColor', '#fff')}</button><button class="taskbody" data-lo="${i}"><b>${esc(x.item.title)}</b><small>${esc(x.item.source || '')}・${ago(x.at)}に保存</small></button>${editing ? `<button class="del" data-ld="${i}">削除</button>` : `<span class="chev">${ICON.chev}</span>`}</div></li>`).join('')
+    : '<li class="empty" style="padding:22px">記事画面の右上「あとで読む」で保存した記事がここに並びます</li>';
+  $('laterList').querySelectorAll('.later.done .chk').forEach((b) => { b.style.background = 'var(--accent)'; b.style.borderColor = 'var(--accent)'; b.querySelector('svg').style.opacity = 1; b.querySelector('svg').style.transform = 'none'; });
 }
 function open(i) {
   const t = tasks[i];
@@ -54,10 +69,17 @@ export function initTasks() {
   render();
   $('taskList').addEventListener('click', (e) => {
     const c = e.target.closest('[data-chk]');
-    if (c) { const n = tasks[+c.dataset.chk].n; done.ids = done.ids.includes(n) ? done.ids.filter((x) => x !== n) : [...done.ids, n]; save('done', done); render(); return; }
+    if (c) { const n = tasks[+c.dataset.chk].n; const on = !done.ids.includes(n); done.ids = on ? [...done.ids, n] : done.ids.filter((x) => x !== n); save('done', done); if (on) bump('tasks'); render(); return; }
     const o = e.target.closest('[data-open]'); if (!o) return;
     editing ? edit(+o.dataset.open) : open(+o.dataset.open);
   });
+  $('laterList').addEventListener('click', (e) => {
+    const L = laterList();
+    const r = e.target.closest('[data-lr]'); if (r) { const x = L[+r.dataset.lr]; markRead(x.item, !x.read); return; }
+    const d = e.target.closest('[data-ld]'); if (d) { removeLater(+d.dataset.ld); return; }
+    const o = e.target.closest('[data-lo]'); if (o) openArticle(L[+o.dataset.lo].item);
+  });
+  onStore(() => { renderReport(); renderLater(); });
   $('taskSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; for (const x of $('taskSeg').children) x.classList.toggle('on', x === b); render(); });
   $('taskEdit').addEventListener('click', () => { editing = !editing; $('taskEdit').textContent = editing ? '完了' : '編集'; $('taskEdit').style.fontWeight = editing ? '600' : ''; render(); });
   $('taskAdd').addEventListener('click', () => edit(-1));

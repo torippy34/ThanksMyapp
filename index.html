@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f2f4f8">
+<meta name="theme-color" content="#f2f4f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1016" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,7 +17,7 @@
 <link rel="preconnect" href="https://r.jina.ai" crossorigin>
 <link rel="preconnect" href="https://api.rss2json.com" crossorigin>
 <link rel="preconnect" href="https://api.allorigins.win" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=3">
+<link rel="stylesheet" href="css/app.css?v=4">
 </head>
 <body>
 <div class="ambient" aria-hidden="true"></div>
@@ -54,9 +55,12 @@
  <section class="view" id="v-task" data-title="タスク">
   <header class="navbar"><div class="row"><span><button class="nbtn" id="taskEdit">編集</button></span><span class="ttl">タスク</span><span class="end"><button class="nbtn" id="taskAdd" aria-label="タスクを追加"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></span></div></header>
   <div class="large"><h1>タスク</h1><p id="taskDate"></p></div>
+  <div class="report" id="report"></div>
   <div class="seg" id="taskSeg" role="tablist"><button class="on" data-f="all">すべて</button><button data-f="todo">未完了</button><button data-f="done">完了</button></div>
   <ul class="group" id="taskList"></ul>
   <p class="hint">タスクをタップすると資料が開きます。左の丸で完了にできます。</p>
+  <p class="ghead" style="margin-top:22px">あとで読む</p>
+  <ul class="group" id="laterList"></ul>
  </section>
 
  <!-- メモ -->
@@ -85,6 +89,7 @@
 <!-- メール詳細 -->
 <section class="panel" id="p-mail" aria-modal="true" role="dialog" aria-label="メール">
  <header class="phead"><div class="row"><button class="back" data-back><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>受信トレイ</button><span></span><div class="pact">
+  <button id="mailReply" aria-label="返信"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/></svg></button>
   <button id="mailStar" aria-label="スター"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg></button>
   <button id="mailUnread" aria-label="未読にする"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg></button>
   <button id="mailDelete" aria-label="削除"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2l.9-12.5"/></svg></button>
@@ -116,10 +121,24 @@
   <div class="frow"><label for="setIv">会話の間隔</label><select id="setIv"><option value="3">3分ごと</option><option value="5">5分ごと</option><option value="10">10分ごと</option><option value="20">20分ごと</option></select></div>
  </div>
  <p class="fnote">メールは1時間に3件ほど届きます。会話とメールは、アプリを開いている間に進みます。</p>
+ <p class="ghead" style="margin:4px 14px 6px">好きなキーワード</p>
+ <ul class="form" id="kwList"></ul>
+ <form class="form kwadd" id="kwForm"><input id="kwIn" placeholder="キーワードを追加" autocomplete="off" aria-label="キーワード"><select id="kwWho" aria-label="担当する人"></select><button class="nbtn">追加</button></form>
+ <p class="fnote">登録した話題のニュースを、担当の人がチャットで送ってきます。人名・グループ名・ブランド名などが向いています。</p>
+ <div class="form">
+  <div class="frow"><label id="coverLbl">戻ったらカバー</label><button class="switch" id="setCover" role="switch" aria-labelledby="coverLbl" aria-checked="false"></button></div>
+ </div>
+ <p class="fnote">緊急カバー：画面のどこでも2本指で軽くトンとたたくと、表計算の画面に切り替わります。もう一度同じ操作で戻ります。オンにすると、アプリを離れて戻ったときも表計算の画面から始まります。</p>
  <div class="sbtns">
   <button class="btn sec full" id="setNow">今すぐ会話を進める</button>
   <button class="btn dng full" id="setReset">データを初期化</button>
  </div>
+</section>
+<section class="sheet" id="s-reply" role="dialog" aria-modal="true" aria-labelledby="replyTitle">
+ <div class="grab"></div>
+ <div class="shead"><button class="nbtn" data-close>キャンセル</button><h3 id="replyTitle">返信</h3><span></span></div>
+ <p class="fnote" id="replyTo" style="margin:0 14px 10px"></p>
+ <ul class="form" id="replyList"></ul>
 </section>
 <section class="sheet" id="s-event" role="dialog" aria-modal="true" aria-label="予定の詳細">
  <div class="grab"></div>
@@ -138,6 +157,6 @@
  <button class="btn dng full" id="taskDelete">タスクを削除</button>
 </section>
 
-<script type="module" src="js/main.js?v=2"></script>
+<script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>

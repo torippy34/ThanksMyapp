@@ -31,6 +31,11 @@ export function addEvent(ev) {
   save('events', events);
   if (rendered && currentTab === 'calendar') render();
 }
+export function updateEvent(id, patch) {
+  const e = events.find((x) => x.id === id); if (!e) return;
+  Object.assign(e, patch); save('events', events);
+  if (rendered && currentTab === 'calendar') render();
+}
 // 毎週の決まった予定（保存せず、表示する週ごとに作る）
 function routine(ws) {
   const out = [], P = (i, k, title, s, e, place, org, tone) => { const d = new Date(ws); d.setDate(ws.getDate() + i); out.push({ id: `base-${dayKey(d)}-${k}`, title, start: at(d, s), end: at(d, e), place, org, tone, src: 'base' }); };

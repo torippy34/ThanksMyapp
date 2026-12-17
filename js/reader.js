@@ -2,6 +2,7 @@
 import { $, esc, okUrl, ago, cut, load, save, ICON } from './util.js';
 import { getGenre, cachedGenre, isFresh, getArticle, cachedArticle, prefetch, getVideos, channels, saveChannels, resolveChannel } from './feeds.js';
 import { openPanel, closePanel, panelOpen, toast } from './ui.js';
+import { toggleLater, isSaved, markRead, bump } from './store.js';
 
 const P = 'p-reader';
 let rs = [], tok = 0;
@@ -56,7 +57,8 @@ function articleHtml(n, x, state) {
   return `<div class="rpad"><article class="article">${img ? `<div class="img"${bg(img)}></div>` : ''}<p class="kick">${esc(n.source)}${n.ts ? '・' + ago(n.ts) : ''}</p><h2>${esc(n.title)}</h2>${lead && !ps.includes(lead) ? `<p class="lead">${esc(lead)}</p>` : ''}${ps.map((p) => `<p>${esc(p)}</p>`).join('')}${state === 'loading' ? '<p class="loading"><span class="spin"></span>本文を読み込んでいます</p><div class="skel"><i></i><i></i><i class="s"></i></div>' : ''}${state === 'fail' ? '<div class="retry">本文を読み込めませんでした。<br><button class="btn sec" data-retry style="margin-top:12px">もう一度読み込む</button></div>' : ''}${state === 'done' && n.link ? `<p class="foot">出典：${esc(n.source)}　<a href="${esc(n.link)}" target="_blank" rel="noopener">元の記事</a></p>` : ''}</article></div>`;
 }
 async function rArticle(v) {
-  const n = v.item; head(n.source || '記事', n.ts ? ago(n.ts) : '');
+  const n = v.item; head(n.source || '記事', n.ts ? ago(n.ts) : '', isSaved(n.link, n.title) ? '保存済み' : 'あとで読む');
+  if (!v.counted) { v.counted = true; bump('read'); markRead(n); }
   const c = n.link && cachedArticle(n.link);
   if (c) { body().innerHTML = articleHtml(n, c, 'done'); return; }
   body().innerHTML = articleHtml(n, null, n.link ? 'loading' : 'done');
@@ -116,6 +118,7 @@ export function initReader() {
   $('readerAction').addEventListener('click', () => {
     const v = top(); if (!v) return;
     if (v.k === 'news') render(true);
+    else if (v.k === 'article') { const on = toggleLater(v.item); $('readerAction').textContent = on ? '保存済み' : 'あとで読む'; toast(on ? 'あとで読むに保存しました（タスク画面）' : '保存を取り消しました'); }
     else if (v.k === 'videos') { v.manage = !v.manage; if (!v.manage) v.items = null; render(); }
   });
   body().addEventListener('click', async (e) => {

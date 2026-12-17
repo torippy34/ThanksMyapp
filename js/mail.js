@@ -4,7 +4,10 @@ import { CAST, GROUPS, senderAvatar } from './people.js';
 import { cachedGenre } from './feeds.js';
 import { openPanel, closePanel, setBadge, banner, toast } from './ui.js';
 import { openArticle } from './reader.js';
-import { addEvent, at, nextWorkday, focusEvent, evLabel } from './calendar.js';
+import { addEvent, at, nextWorkday, focusEvent, evLabel, updateEvent } from './calendar.js';
+import { openSheet, closeSheets } from './ui.js';
+import { ping } from './chat.js';
+import { bump } from './store.js';
 
 const D = 'example.co.jp';
 const PJ = ['新規事業検討', 'Webリニューアル', 'マーケティング部', '広報チーム', '業界動向共有'];
@@ -107,21 +110,52 @@ export function render() {
 export function openMail(id) {
   const m = mails.find((x) => x.id === id); if (!m) return;
   fillNewsletter(m);
+  if (m.u) bump('mails');
   cur = m; m.u = false; persist(); render();
   $('mailStar').style.color = m.s ? '#f5a623' : '';
   const files = (m.files || []).map((f) => `<button class="file" data-file><span class="fi ${f[2]}">${f[2].toUpperCase()}</span><span><b>${esc(f[0])}</b><small>${esc(f[1])}</small></span></button>`).join('');
   const news = (m.items || []).length ? `<div class="mnews"><p class="ghead" style="margin:0 4px 6px">記事</p><ul class="group" style="margin:0">${m.items.map((n, i) => `<li><button class="cell story" data-news="${i}"><span><b>${esc(n.title)}</b><span class="src">${esc(n.source)}</span></span>${n.img ? `<span class="thumb" style="background-image:url('${esc(n.img).replace(/'/g, '%27')}')"></span>` : ''}</button></li>`).join('')}</ul></div>` : '';
   const d = new Date(m.ts);
-  $('mailBody').innerHTML = `<div class="mdoc">${m.tag ? `<span class="mtag${m.warn ? ' warn' : ''}">${esc(m.tag)}</span>` : ''}<h2>${esc(m.sub)}</h2><div class="mhead">${senderAvatar(m.from, m.kind, 'l')}<span><b>${esc(m.from)}</b><small>${esc(m.addr)}</small><small>宛先：${esc(settings.me)}　${dateJa(d)} ${hm(d)}</small></span></div><div class="mtext">${esc(m.body)}</div>${files ? `<div class="files">${files}</div>` : ''}${m.event ? `<button class="mev" data-ev="${esc(m.event.id)}">${ICON.cal}<span><b>${m.event.tentative ? 'カレンダーに仮で登録済み' : 'カレンダーに登録済み'}</b><small>${esc(evLabel(m.event))}〜・${esc(m.event.place)}</small></span><span class="chev">${ICON.chev}</span></button>` : ''}${news}</div>`;
+  $('mailBody').innerHTML = `<div class="mdoc">${m.tag ? `<span class="mtag${m.warn ? ' warn' : ''}">${esc(m.tag)}</span>` : ''}<h2>${esc(m.sub)}</h2><div class="mhead">${senderAvatar(m.from, m.kind, 'l')}<span><b>${esc(m.from)}</b><small>${esc(m.addr)}</small><small>宛先：${esc(settings.me)}　${dateJa(d)} ${hm(d)}</small></span></div><div class="mtext">${esc(m.body)}</div>${files ? `<div class="files">${files}</div>` : ''}${m.event ? `<button class="mev" data-ev="${esc(m.event.id)}">${ICON.cal}<span><b>${m.event.tentative ? 'カレンダーに仮で登録済み' : 'カレンダーに登録済み'}</b><small>${esc(evLabel(m.event))}〜・${esc(m.event.place)}</small></span><span class="chev">${ICON.chev}</span></button>` : ''}${news}${m.replied ? `<div class="replied"><b>${hm(new Date(m.replied.ts))}に返信しました</b>${esc(m.replied.text)}</div>` : ''}</div>`;
   $('mailBody').scrollTop = 0;
   openPanel('p-mail', () => { cur = null; });
 }
+/* ---------- 定型文での返信 ---------- */
+function replyOptions(m) {
+  if (m.event && m.event.tentative) return ['ご連絡ありがとうございます。ご提示の日程で問題ございません。当日はどうぞよろしくお願いいたします。', 'ご連絡ありがとうございます。あいにくその日程は都合がつかず、別の候補をいただけますと幸いです。'];
+  if (m.event) return ['承知しました。参加いたします。', '承知しました。少し遅れて参加いたします。'];
+  if (m.kind === 'sys' || m.newsletter) return [];
+  if (m.kind === 'org') return ['ご連絡ありがとうございます。内容を確認のうえ、改めてご連絡いたします。', 'お世話になっております。承知いたしました。引き続きよろしくお願いいたします。'];
+  return ['承知しました。ご連絡ありがとうございます。', '確認いたします。少々お待ちください。', 'ありがとうございます。内容、問題ありません。', '確認しました。1点だけ質問させてください。後ほどチャットで連絡します。'];
+}
+function openReply() {
+  const m = cur; if (!m) return;
+  const opts = replyOptions(m);
+  if (!opts.length) { toast('このメールは送信専用です'); return; }
+  $('replyTo').textContent = `宛先：${m.from}`;
+  $('replyList').innerHTML = opts.map((t, i) => `<li><button class="rq" data-r="${i}">${esc(t)}</button></li>`).join('');
+  $('replyList').dataset.opts = JSON.stringify(opts);
+  openSheet('s-reply');
+}
+function sendReply(text) {
+  const m = cur; if (!m) return;
+  m.replied = { text, ts: Date.now() }; persist(); closeSheets(); openMail(m.id); toast('返信しました');
+  if (m.event) {
+    if (/別の候補|都合がつかず/.test(text)) updateEvent(m.event.id, { title: m.event.title.replace('（仮）', '') + '（調整中）' });
+    else if (m.event.tentative) updateEvent(m.event.id, { tentative: false, title: m.event.title.replace('（仮）', '') });
+  }
+  const c = CAST.find((p) => m.from.includes(p.n));
+  if (c && Math.random() < 0.6) ping(c.id, /質問/.test(text) ? 'メール見ました！質問、なんでもどうぞ。' : pick2(['メールの返信ありがとうございます！', '返信ありがとうございます。助かります！', 'ご確認ありがとうございました！']));
+}
+const pick2 = (a) => a[Math.floor(Math.random() * a.length)];
 export function resetMail() { mails = []; deleted.clear(); save('mailDeleted', []); save('mailInit', 0); persist(); deliver(); render(); }
 export function initMail() {
   deliver(); render();
   $('mailList').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) openMail(b.dataset.id); });
   $('mailSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; for (const x of $('mailSeg').children) x.classList.toggle('on', x === b); render(); });
   $('mailSearch').addEventListener('input', render);
+  $('mailReply').addEventListener('click', openReply);
+  $('replyList').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (b) sendReply(JSON.parse($('replyList').dataset.opts)[+b.dataset.r]); });
   $('mailStar').addEventListener('click', () => { if (!cur) return; cur.s = !cur.s; persist(); $('mailStar').style.color = cur.s ? '#f5a623' : ''; render(); toast(cur.s ? 'スターを付けました' : 'スターを外しました'); });
   $('mailUnread').addEventListener('click', () => { if (!cur) return; cur.u = true; persist(); closePanel('p-mail'); render(); toast('未読にしました'); });
   $('mailDelete').addEventListener('click', () => { if (!cur) return; const id = cur.id; mails = mails.filter((x) => x.id !== id); deleted.add(id); save('mailDeleted', [...deleted].slice(-300)); persist(); closePanel('p-mail'); render(); toast('ゴミ箱に移動しました'); });

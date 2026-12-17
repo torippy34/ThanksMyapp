@@ -2,16 +2,19 @@
 import { $, load, save, settings, saveSettings, hm } from './util.js';
 import { initTabs, initPanels, initSheets, initBanner, openSheet, closeSheets, toast } from './ui.js';
 import { getGenre, isFresh } from './feeds.js';
-import { CAST } from './people.js';
+import { CAST, person } from './people.js';
+import { getKeyword } from './feeds.js';
+import { esc } from './util.js';
 import { initReader } from './reader.js';
 import { initChat, renderList, talkNow, resetChat } from './chat.js';
 import { initMail, render as renderMail, resetMail } from './mail.js';
 import { initTasks, resetTasks } from './tasks.js';
 import { initCalendar, setOpeners } from './calendar.js';
+import { initCover } from './cover.js';
 import { openMail } from './mail.js';
 import { openConv } from './chat.js';
 
-initPanels(); initSheets(); initBanner(); initReader();
+initCover(); initPanels(); initSheets(); initBanner(); initReader();
 initCalendar(); setOpeners({ mail: openMail, chat: openConv });
 initChat(); initMail(); initTasks();
 initTabs();
@@ -26,10 +29,25 @@ const sw = $('setAuto');
 $('openSettings').addEventListener('click', () => {
   $('setName').value = settings.me === 'あなた' ? '' : settings.me;
   sw.setAttribute('aria-checked', String(settings.auto)); $('setIv').value = String(settings.iv);
+  $('setCover').setAttribute('aria-checked', String(!!settings.coverOnReturn));
   $('setReset').textContent = 'データを初期化'; $('setReset').dataset.armed = '';
   openSheet('s-settings');
 });
 sw.addEventListener('click', () => { settings.auto = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', String(settings.auto)); saveSettings(); });
+/* 好きなキーワード */
+function renderKw() {
+  $('kwList').innerHTML = (settings.keywords || []).map((x, i) => `<li class="kwrow"><b>${esc(x.k)}</b><small>${esc(person(x.p).n)}</small><button class="del" data-kw="${i}">削除</button></li>`).join('') || '<li class="kwrow"><small>まだありません</small></li>';
+}
+$('kwWho').innerHTML = CAST.map((c) => `<option value="${c.id}">${esc(c.s)}（${esc(c.beatLabel.replace('担当', ''))}）</option>`).join('');
+$('kwWho').value = 'shiraishi';
+$('kwList').addEventListener('click', (e) => { const b = e.target.closest('[data-kw]'); if (!b) return; settings.keywords.splice(+b.dataset.kw, 1); saveSettings(); renderKw(); });
+$('kwForm').addEventListener('submit', (e) => {
+  e.preventDefault(); const k = $('kwIn').value.trim(); if (!k) return;
+  settings.keywords = [...(settings.keywords || []).filter((x) => x.k !== k), { k, p: $('kwWho').value }];
+  saveSettings(); renderKw(); $('kwIn').value = ''; getKeyword(k).catch(() => {}); toast(`${k}を登録しました`);
+});
+$('openSettings').addEventListener('click', renderKw);
+$('setCover').addEventListener('click', () => { settings.coverOnReturn = !settings.coverOnReturn; $('setCover').setAttribute('aria-checked', String(settings.coverOnReturn)); saveSettings(); });
 $('setName').addEventListener('change', () => { settings.me = $('setName').value.trim().replace(/^@/, '') || 'あなた'; saveSettings(); renderList(); renderMail(); });
 $('setIv').addEventListener('change', () => { settings.iv = +$('setIv').value || 5; saveSettings(); });
 $('setNow').addEventListener('click', () => { closeSheets(); talkNow(); });
@@ -43,6 +61,7 @@ $('setReset').addEventListener('click', (e) => {
 setTimeout(async () => {
   const gs = [...new Set(['総合', ...CAST.map((c) => c.beat)])];
   for (const g of gs) if (!isFresh(g)) { try { await getGenre(g); } catch {} }
+  for (const x of settings.keywords || []) { try { await getKeyword(x.k); } catch {} }
 }, 1000);
 
 /* オフラインでも起動できるように */
