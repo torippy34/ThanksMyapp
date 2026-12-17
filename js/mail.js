@@ -34,7 +34,7 @@ const T = [
   { w: 1, f: () => ({ from: '人事部 研修事務局', addr: 'training@' + D, kind: 'org', tag: '要対応', warn: true, sub: '【必須】情報セキュリティ研修の受講について（期限：今月末）', body: `${settings.me}さん\n\nお疲れさまです。人事部 研修事務局です。\n\n全社員必須の情報セキュリティ研修について、受講状況が「未完了」となっております。\n期限までに、社内ポータルの「eラーニング」から受講をお願いいたします。\n\n所要時間　約30分\n受講期限　今月末\n\n※すでに受講済みの場合は、行き違いをご容赦ください。\n\n人事部 研修事務局` }) },
   { w: 2, f: (r) => { const p = (a) => a[Math.floor(r() * a.length)]; const s = p(['社内ポータル', 'VPN', 'ファイルサーバー', '勤怠システム']);
     return { from: '情報システム部 小野寺 陸', addr: 'onodera@' + D, kind: 'person', tag: 'お知らせ', sub: `【メンテナンス】${s}の定期メンテナンスのお知らせ`, body: `社員各位\n\nお疲れさまです。情報システム部の小野寺です。\n\n下記の日程で、${s}の定期メンテナンスを行います。\n\n日時　今週土曜日 22:00〜翌2:00\n影響　メンテナンス中は${s}をご利用いただけません\n\nご不便をおかけしますが、ご協力をお願いいたします。` + sig('情報システム部', '小野寺 陸', 2301) }; } },
-  { w: 3, f: (r) => { const p = (a) => a[Math.floor(r() * a.length)]; const g = p(GROUPS.slice(1)), x = CAST.find((c) => c.id === p(g.members)), doc = p(g.docs);
+  { w: 3, f: (r) => { const p = (a) => a[Math.floor(r() * a.length)]; const g = p(GROUPS.slice(1)), xid = p(g.members), x = CAST.find((c) => c.id === xid), doc = p(g.docs);
     return { from: x.n, addr: x.id + '@' + D, kind: 'person', tag: g.pj, sub: `【共有】${doc}を更新しました`, files: [[doc + '.pptx', (1 + r() * 4).toFixed(1) + ' MB', 'ppt']],
       body: `${settings.me}さん\n\nお疲れさまです。${x.role}の${x.s}です。\n\n${g.pj}の${doc}を更新しましたので、添付にて共有いたします。\n主な変更点は以下のとおりです。\n\n・前回のご指摘を反映\n・スケジュールを最新化\n・${p(g.work)}の項目を追加\n\nお手すきの際にご確認いただき、気になる点があればご指摘ください。\nよろしくお願いいたします。\n\n${x.n}` }; } },
   { w: 2, f: (r) => { const p = (a) => a[Math.floor(r() * a.length)]; const pj = p(PJ);
