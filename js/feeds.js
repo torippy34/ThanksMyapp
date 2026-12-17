@@ -32,6 +32,9 @@ const TOPIC = {
     ng: /逮捕|容疑|殺害|殺人|死亡|事故|不倫|離婚|熱愛|交際|破局|炎上|書類送検|暴行|詐欺|盗/ },
   '経済': { re: /税|社会保険|年金|物価|値上げ|値下げ|金利|日銀|円安|円高|給付|手当|補助金|制度|改正|最低賃金|賃上げ|ボーナス|NISA|iDeCo|保険料|電気代|ガス代|ガソリン|家計|住宅ローン|ふるさと納税|消費税|インボイス/ },
   'IT・テック': { re: /AI|人工知能|生成AI|ChatGPT|OpenAI|Anthropic|Claude|Gemini|Copilot|LLM|大規模言語モデル|AIエージェント/ },
+  // ゲームはスマホのみ（据え置き・携帯機・PCは除外）
+  'ゲーム': { re: /スマホ|スマートフォン|アプリ|iOS|iPhone|Android|モバイル|ガチャ|事前登録|App Store|Google Play|ソシャゲ|基本プレイ無料|リリース|配信開始|周年/,
+    ng: /Switch|スイッチ|PS5|PS4|プレイステーション|PlayStation|Xbox|Steam|PCゲーム|ゲーミングPC|Nintendo|任天堂の新型|携帯ゲーム機|グラボ|GPU/ },
   '動画': { re: /動画|YouTube|ユーチューブ|配信|Netflix|ネトフリ|Prime Video|アマプラ|Disney\+|TVer|ABEMA|Hulu|U-NEXT|映像|ストリーミング|VTuber|Vtuber|ライブ配信|ショート|TikTok|サブスク/, keep: /av\.watch/ },
 };
 // ジャンル内で優先する／後回しにする話題（ヒアリング結果）
@@ -120,7 +123,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const feedCache = load('feeds', {});
 // 絞り込み条件を変えたジャンルは、保存済みの一覧を一度だけ捨てる
-if (load('feedsV', 0) < 2) { for (const g of ['総合', '経済', 'IT・テック', '音楽', '女性タレント', 'エンタメ', 'SNS', '動画']) delete feedCache[g]; save('feeds', feedCache); save('feedsV', 2); }
+if (load('feedsV', 0) < 3) { for (const g of ['ゲーム', '総合', '経済', 'IT・テック', '音楽', '女性タレント', 'エンタメ', 'SNS', '動画']) delete feedCache[g]; save('feeds', feedCache); save('feedsV', 3); }
 const inflightG = {};
 export const isFresh = (g) => { const c = feedCache[g]; return !!(c && c.items.length && Date.now() - c.at < 10 * 60000); };
 export const cachedGenre = (g) => (feedCache[g] && feedCache[g].items) || [];
