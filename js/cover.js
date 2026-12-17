@@ -57,23 +57,42 @@ export function toggleCover(force) {
   document.documentElement.classList.toggle('covered', on);
   if (on) document.activeElement && document.activeElement.blur && document.activeElement.blur();
 }
-// 2本指で「軽く」タップしたときだけ反応（スクロールやピンチでは反応しない）
+// 2本指で軽くタップ、または何もない所を1本指でダブルタップで切り替え
+// （スクロール・ピンチ・ボタンの連打では反応しない）
+const TAPPABLE = 'button,a,input,textarea,select,label,[role=switch],.ev,.story,.vcard,.chk,.cell,.bub a,.grid td';
 export function initCover() {
-  let t0 = 0, pts = null, multi = false, moved = false;
-  const pos = (e) => [...e.touches].map((t) => [t.clientX, t.clientY]);
+  let start = 0, maxN = 0, moved = false, pts = {};
+  const track = (e) => {
+    for (const t of e.changedTouches) {
+      const p = pts[t.identifier];
+      if (!p) pts[t.identifier] = [t.clientX, t.clientY];
+      else if (Math.hypot(t.clientX - p[0], t.clientY - p[1]) > 28) moved = true;
+    }
+  };
+  const finish = (e) => {
+    if (e.touches.length) return;
+    const n = maxN, quick = Date.now() - start < 600, still = !moved;
+    maxN = 0; pts = {};
+    if (n === 2 && quick && still) { e.cancelable && e.preventDefault(); toggleCover(); return; }
+    if (n === 1 && quick && still) single(e);
+  };
+  let lastTap = 0, lastXY = [0, 0];
+  const single = (e) => {
+    const t = e.changedTouches[0];
+    if (!t || (e.target.closest && e.target.closest(TAPPABLE))) { lastTap = 0; return; }
+    const now = Date.now(), near = Math.hypot(t.clientX - lastXY[0], t.clientY - lastXY[1]) < 40;
+    if (now - lastTap < 350 && near) { lastTap = 0; e.cancelable && e.preventDefault(); toggleCover(); return; }
+    lastTap = now; lastXY = [t.clientX, t.clientY];
+  };
   document.addEventListener('touchstart', (e) => {
-    if (e.touches.length === 2) { t0 = Date.now(); pts = pos(e); multi = true; moved = false; }
-    else if (e.touches.length > 2) multi = false;
+    if (e.touches.length === e.changedTouches.length) { start = Date.now(); moved = false; pts = {}; }
+    maxN = Math.max(maxN, e.touches.length); track(e);
   }, { passive: true, capture: true });
-  document.addEventListener('touchmove', (e) => {
-    if (!multi || !pts) return;
-    const p = pos(e); if (p.some((q, i) => pts[i] && Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]) > 18)) moved = true;
-  }, { passive: true, capture: true });
-  document.addEventListener('touchend', (e) => {
-    if (!multi || e.touches.length) return;
-    const quick = Date.now() - t0 < 350; multi = false;
-    if (quick && !moved) { e.preventDefault?.(); toggleCover(); }
-  }, { capture: true });
+  document.addEventListener('touchmove', track, { passive: true, capture: true });
+  document.addEventListener('touchend', finish, { capture: true });
+  document.addEventListener('touchcancel', finish, { capture: true });
+  // iOSの拡大ジェスチャーに奪われないように
+  document.addEventListener('gesturestart', (e) => { if (maxN === 2 && !moved) e.preventDefault(); });
   // アプリに戻ってきたとき、設定がオンならカバーを表示
   document.addEventListener('visibilitychange', () => { if (document.hidden && settings.coverOnReturn) toggleCover(true); });
   // キーボード：Escキー2回で切り替え（PCで開いたとき用）

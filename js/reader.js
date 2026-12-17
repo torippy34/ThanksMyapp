@@ -1,5 +1,5 @@
 // 資料ビューア：ニュース一覧 → 記事、動画、SNS投稿。すべて画面内で完結
-import { $, esc, okUrl, ago, cut, load, save, ICON } from './util.js';
+import { $, esc, okUrl, ago, cut, load, save, ICON, hash, settings } from './util.js';
 import { getGenre, cachedGenre, isFresh, getArticle, cachedArticle, prefetch, getVideos, channels, saveChannels, resolveChannel } from './feeds.js';
 import { openPanel, closePanel, panelOpen, toast } from './ui.js';
 import { toggleLater, isSaved, markRead, bump } from './store.js';
@@ -50,14 +50,30 @@ async function rNews(v, force) {
 
 /* ---------- 記事 ---------- */
 export const openArticle = (item) => push({ k: 'article', item });
+const PROJ = ['市場動向調査', '競合サービス調査', '販促施策検討', '広報素材リサーチ', '新規事業検討', 'SNS施策検討'];
+const sentences = (t) => (t || '').split(/(?<=[。！？])/).map((s) => s.trim()).filter((s) => s.length > 8);
+function memoHtml(n, x, state) {
+  const img = (x && x.img) || n.img, lead = (x && x.desc) || n.desc, ps = (x && x.ps) || [];
+  const all = [lead && !ps.includes(lead) ? lead : '', ...ps].filter(Boolean);
+  const points = (all.length > 1 ? all.map((t) => sentences(t)[0]).filter(Boolean) : sentences(all[0])).slice(0, 3).map((s) => cut(s, 90));
+  const d = new Date(n.ts || Date.now());
+  const no = 'R-' + String(hash(n.title) % 9000 + 1000);
+  return `<div class="rpad"><article class="article mdoc"><p class="mk"><span>調査メモ</span><span>${no}</span></p><h2>${esc(n.title)}</h2>
+<dl><dt>案件</dt><dd>${PROJ[hash(n.title) % PROJ.length]}</dd><dt>作成</dt><dd>${esc(settings.me || 'あなた')}</dd><dt>日付</dt><dd>${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}</dd><dt>出典</dt><dd>${esc(n.source || '—')}</dd></dl>
+${points.length ? `<h3>要点</h3><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+${all.length ? `<h3>詳細</h3>${all.map((p) => `<p>${esc(p)}</p>`).join('')}` : ''}
+${img && !settings.hideImg && state === 'done' ? `<h3>参考資料</h3><div class="ref"${bg(img)}></div>` : ''}
+${state === 'loading' ? '<p class="loading"><span class="spin"></span>資料を読み込んでいます</p><div class="skel"><i></i><i></i><i class="s"></i></div>' : ''}${state === 'fail' ? '<div class="retry">本文を読み込めませんでした。<br><button class="btn sec" data-retry style="margin-top:12px">もう一度読み込む</button></div>' : ''}${state === 'done' && n.link ? `<p class="foot">参照元：${esc(n.source)}　<a href="${esc(n.link)}" target="_blank" rel="noopener">原文</a></p>` : ''}</article></div>`;
+}
 function articleHtml(n, x, state) {
-  const img = (x && x.img) || n.img;
+  if (settings.memoView !== false) return memoHtml(n, x, state);
+  const img = settings.hideImg ? '' : (x && x.img) || n.img;
   const lead = (x && x.desc) || n.desc;
   const ps = (x && x.ps) || [];
   return `<div class="rpad"><article class="article">${img ? `<div class="img"${bg(img)}></div>` : ''}<p class="kick">${esc(n.source)}${n.ts ? '・' + ago(n.ts) : ''}</p><h2>${esc(n.title)}</h2>${lead && !ps.includes(lead) ? `<p class="lead">${esc(lead)}</p>` : ''}${ps.map((p) => `<p>${esc(p)}</p>`).join('')}${state === 'loading' ? '<p class="loading"><span class="spin"></span>本文を読み込んでいます</p><div class="skel"><i></i><i></i><i class="s"></i></div>' : ''}${state === 'fail' ? '<div class="retry">本文を読み込めませんでした。<br><button class="btn sec" data-retry style="margin-top:12px">もう一度読み込む</button></div>' : ''}${state === 'done' && n.link ? `<p class="foot">出典：${esc(n.source)}　<a href="${esc(n.link)}" target="_blank" rel="noopener">元の記事</a></p>` : ''}</article></div>`;
 }
 async function rArticle(v) {
-  const n = v.item; head(n.source || '記事', n.ts ? ago(n.ts) : '', isSaved(n.link, n.title) ? '保存済み' : 'あとで読む');
+  const n = v.item; head(settings.memoView !== false ? '調査メモ' : n.source || '記事', n.ts ? ago(n.ts) : '', isSaved(n.link, n.title) ? '保存済み' : 'あとで読む');
   if (!v.counted) { v.counted = true; bump('read'); markRead(n); }
   const c = n.link && cachedArticle(n.link);
   if (c) { body().innerHTML = articleHtml(n, c, 'done'); return; }

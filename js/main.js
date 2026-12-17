@@ -30,6 +30,9 @@ $('openSettings').addEventListener('click', () => {
   $('setName').value = settings.me === 'あなた' ? '' : settings.me;
   sw.setAttribute('aria-checked', String(settings.auto)); $('setIv').value = String(settings.iv);
   $('setCover').setAttribute('aria-checked', String(!!settings.coverOnReturn));
+  $('setKwNotify').setAttribute('aria-checked', String(settings.kwNotify !== false));
+  $('setMemo').setAttribute('aria-checked', String(settings.memoView !== false));
+  $('setHideImg').setAttribute('aria-checked', String(!!settings.hideImg));
   $('setReset').textContent = 'データを初期化'; $('setReset').dataset.armed = '';
   openSheet('s-settings');
 });
@@ -47,6 +50,9 @@ $('kwForm').addEventListener('submit', (e) => {
   saveSettings(); renderKw(); $('kwIn').value = ''; getKeyword(k).catch(() => {}); toast(`${k}を登録しました`);
 });
 $('openSettings').addEventListener('click', renderKw);
+for (const [id, key, def] of [['setKwNotify', 'kwNotify', true], ['setMemo', 'memoView', true], ['setHideImg', 'hideImg', false]]) {
+  $(id).addEventListener('click', () => { const v = !(settings[key] ?? def); settings[key] = v; $(id).setAttribute('aria-checked', String(v)); saveSettings(); });
+}
 $('setCover').addEventListener('click', () => { settings.coverOnReturn = !settings.coverOnReturn; $('setCover').setAttribute('aria-checked', String(settings.coverOnReturn)); saveSettings(); });
 $('setName').addEventListener('change', () => { settings.me = $('setName').value.trim().replace(/^@/, '') || 'あなた'; saveSettings(); renderList(); renderMail(); });
 $('setIv').addEventListener('change', () => { settings.iv = +$('setIv').value || 5; saveSettings(); });

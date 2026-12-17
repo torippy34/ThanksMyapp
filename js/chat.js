@@ -355,6 +355,28 @@ function nudge() {
   return false;
 }
 // メールの返信などをきっかけに、個人チャットへ一言届ける
+/* ---------- キーワードの新着通知 ---------- */
+const KW_ALERT = [(k, a) => `速報です！${k}の新しい記事が出ていました。${q(a)}`, (k, a) => `${me()}さん、${k}の新着です。${q(a)}、出たばかりみたいです！`, (k, a) => `いま${k}のニュースが上がってました。${q(a)}、取り急ぎ共有します。`];
+let kwSeen = load('kwseen', {}), kwBusy = false;
+export async function watchKeywords() {
+  if (kwBusy || document.hidden || settings.kwNotify === false) return;
+  kwBusy = true;
+  try {
+    for (const { k, p } of settings.keywords || []) {
+      const person = CAST.find((c) => c.id === p); if (!person) continue;
+      let items = []; try { items = await getKeyword(k, true); } catch { continue; }
+      if (!items.length) continue;
+      const first = !kwSeen[k], seen = new Set(kwSeen[k] || []);
+      const fresh = items.filter((x) => !seen.has(x.title) && (!x.ts || Date.now() - x.ts < 24 * 3600000));
+      kwSeen[k] = [...new Set([...items.map((x) => x.title), ...(kwSeen[k] || [])])].slice(0, 120);
+      save('kwseen', kwSeen);
+      if (first || !fresh.length) continue;   // 初回は既存の記事を既読扱いにするだけ
+      const its = fresh.slice(0, 2); prefetch(its);
+      queue.push({ id: 'd-' + person.id, m: msg(person.id, pick(KW_ALERT)(k, its[0]), its) });
+      save('queue', queue); reveal();
+    }
+  } finally { kwBusy = false; }
+}
 export function ping(pid, text, delay = 20000) {
   setTimeout(() => { queue.push({ id: 'd-' + pid, m: msg(pid, text) }); save('queue', queue); reveal(); }, delay);
 }
@@ -458,6 +480,8 @@ export function resetChat() { state = {}; queue = []; save('queue', []); lastRou
 
 /* ---------- 初期化 ---------- */
 export function initChat() {
+  setTimeout(watchKeywords, 15000); setInterval(watchKeywords, 8 * 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(watchKeywords, 3000); });
   seed(); renderList();
   $('convList').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) openConv(b.dataset.id); });
   $('chatSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; for (const x of $('chatSeg').children) x.classList.toggle('on', x === b); renderList(); });

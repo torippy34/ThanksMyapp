@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://r.jina.ai" crossorigin>
 <link rel="preconnect" href="https://api.rss2json.com" crossorigin>
 <link rel="preconnect" href="https://api.allorigins.win" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=4">
+<link rel="stylesheet" href="css/app.css?v=5">
 </head>
 <body>
 <div class="ambient" aria-hidden="true"></div>
@@ -126,9 +126,18 @@
  <form class="form kwadd" id="kwForm"><input id="kwIn" placeholder="キーワードを追加" autocomplete="off" aria-label="キーワード"><select id="kwWho" aria-label="担当する人"></select><button class="nbtn">追加</button></form>
  <p class="fnote">登録した話題のニュースを、担当の人がチャットで送ってきます。人名・グループ名・ブランド名などが向いています。</p>
  <div class="form">
+  <div class="frow"><label id="kwnLbl">キーワードの新着を通知</label><button class="switch" id="setKwNotify" role="switch" aria-labelledby="kwnLbl" aria-checked="true"></button></div>
+ </div>
+ <p class="fnote">登録キーワードの新しい記事が出ると、担当の人がすぐ個人チャットで知らせます（アプリを開いている間、約8分ごとに確認）。</p>
+ <div class="form">
+  <div class="frow"><label id="memoLbl">記事を資料風に表示</label><button class="switch" id="setMemo" role="switch" aria-labelledby="memoLbl" aria-checked="true"></button></div>
+  <div class="frow"><label id="imgLbl">記事の画像を表示しない</label><button class="switch" id="setHideImg" role="switch" aria-labelledby="imgLbl" aria-checked="false"></button></div>
+ </div>
+ <p class="fnote">資料風：記事を「調査メモ」の書式（案件名・要点・詳細）で表示します。</p>
+ <div class="form">
   <div class="frow"><label id="coverLbl">戻ったらカバー</label><button class="switch" id="setCover" role="switch" aria-labelledby="coverLbl" aria-checked="false"></button></div>
  </div>
- <p class="fnote">緊急カバー：画面のどこでも2本指で軽くトンとたたくと、表計算の画面に切り替わります。もう一度同じ操作で戻ります。オンにすると、アプリを離れて戻ったときも表計算の画面から始まります。</p>
+ <p class="fnote">緊急カバー：何もない所を1本指でダブルタップ、または2本指で軽くトンとたたくと表計算の画面に切り替わります。同じ操作で戻ります。オンにすると、アプリを離れて戻ったときも表計算の画面から始まります。</p>
  <div class="sbtns">
   <button class="btn sec full" id="setNow">今すぐ会話を進める</button>
   <button class="btn dng full" id="setReset">データを初期化</button>
@@ -157,6 +166,6 @@
  <button class="btn dng full" id="taskDelete">タスクを削除</button>
 </section>
 
-<script type="module" src="js/main.js?v=3"></script>
+<script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>
