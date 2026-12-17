@@ -12,8 +12,8 @@ export const isSaved = (link, title) => later.some((x) => (link && x.item.link =
 export function toggleLater(item) {
   if (isSaved(item.link, item.title)) later = later.filter((x) => !(x.item.title === item.title || (item.link && x.item.link === item.link)));
   else later = [{ item: { title: item.title, link: item.link, source: item.source, img: item.img, desc: item.desc, ts: item.ts }, at: Date.now(), read: false }, ...later].slice(0, 50);
-  save('later', later); emit();
-  return isSaved(item.link, item.title);
+  save('later', later); const on = isSaved(item.link, item.title); if (on) bump('saved'); else emit();
+  return on;
 }
 export function markRead(item, v = true) {
   const x = later.find((y) => y.item.title === item.title); if (!x || x.read === v) return;

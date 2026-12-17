@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://r.jina.ai" crossorigin>
 <link rel="preconnect" href="https://api.rss2json.com" crossorigin>
 <link rel="preconnect" href="https://api.allorigins.win" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=8">
+<link rel="stylesheet" href="css/app.css?v=9">
 </head>
 <body>
 <div class="ambient" aria-hidden="true"></div>
@@ -52,13 +52,12 @@
  </section>
 
  <!-- タスク -->
- <section class="view" id="v-task" data-title="タスク">
-  <header class="navbar"><div class="row"><span><button class="nbtn" id="taskEdit">編集</button></span><span class="ttl">タスク</span><span class="end"><button class="nbtn" id="taskAdd" aria-label="タスクを追加"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></span></div></header>
-  <div class="large"><h1>タスク</h1><p id="taskDate"></p></div>
+ <section class="view" id="v-task" data-title="資料">
+  <header class="navbar"><div class="row"><span><button class="nbtn" id="taskEdit">編集</button></span><span class="ttl">資料</span><span class="end"><button class="nbtn" id="docRefresh" aria-label="資料を更新"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button></span></div></header>
+  <div class="large"><h1>資料</h1><p id="taskDate"></p></div>
   <div class="report" id="report"></div>
-  <div class="seg" id="taskSeg" role="tablist"><button class="on" data-f="all">すべて</button><button data-f="todo">未完了</button><button data-f="done">完了</button></div>
-  <ul class="group" id="taskList"></ul>
-  <p class="hint">タスクをタップすると資料が開きます。左の丸で完了にできます。</p>
+  <div class="dchips" id="docChips" role="tablist"></div>
+  <div id="docList"></div>
   <p class="ghead" style="margin-top:22px">あとで読む</p>
   <ul class="group" id="laterList"></ul>
  </section>
@@ -75,7 +74,7 @@
  <button class="on" data-v="chat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg>チャット<span class="bd" id="badge-chat" hidden></span></button>
  <button data-v="mail"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>メール<span class="bd" id="badge-mail" hidden></span></button>
  <button data-v="calendar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M7.5 13h2M11 13h2M14.5 13h2M7.5 16.5h2M11 16.5h2"/></svg>予定</button>
- <button data-v="task"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-4.9"/></svg>タスク</button>
+ <button data-v="task"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.8A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M3.5 10.5h17"/></svg>資料</button>
  <button data-v="memo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/></svg>メモ</button>
 </nav>
 
@@ -157,18 +156,7 @@
  <div class="shead"><span></span><h3>予定</h3><button class="nbtn" data-close>閉じる</button></div>
  <div id="evBody"></div>
 </section>
-<section class="sheet" id="s-task" role="dialog" aria-modal="true" aria-labelledby="taskSheetTitle">
- <div class="grab"></div>
- <div class="shead"><button class="nbtn" data-close>キャンセル</button><h3 id="taskSheetTitle">タスク</h3><button class="nbtn" id="taskSave">保存</button></div>
- <div class="form">
-  <div class="frow"><label for="tName">タスク名</label><input id="tName" placeholder="新しいタスク" autocomplete="off"></div>
-  <div class="frow"><label for="tKind">開く資料</label><select id="tKind"></select></div>
-  <div class="frow"><label for="tCat">カテゴリ</label><input id="tCat" placeholder="情報収集" autocomplete="off"></div>
-  <div class="frow"><label for="tPri">優先度</label><select id="tPri"><option value="1">高</option><option value="2">中</option><option value="3">低</option></select></div>
- </div>
- <button class="btn dng full" id="taskDelete">タスクを削除</button>
-</section>
 
-<script type="module" src="js/main.js?v=9"></script>
+<script type="module" src="js/main.js?v=10"></script>
 </body>
 </html>

@@ -491,3 +491,18 @@ html{touch-action:manipulation}
 #app.under,.panel.under{visibility:hidden;transition:transform var(--dur) var(--ease),filter var(--dur) var(--ease),visibility 0s linear var(--dur)}
 #app.under.peek,.panel.under.peek{visibility:visible;transition:none}
 .panel{top:var(--vvt,0);bottom:auto;height:var(--vvh,100%)}
+
+/* 資料タブ */
+.dchips{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 14px;scrollbar-width:none}
+.dchips::-webkit-scrollbar{display:none}
+.dchips button{flex:none;height:34px;padding:0 14px;border-radius:17px;background:var(--fill-2);font-size:14px;font-weight:500;color:var(--ink-2)}
+.dchips button.on{background:var(--ink);color:var(--bg)}
+.dhead{display:flex;align-items:center;gap:10px;margin:6px 20px 8px}
+.dhead .av{width:28px;height:28px;border-radius:8px}.dhead .av svg{width:16px;height:16px}
+.dhead b{font-size:17px;font-weight:700}
+.dhead small{margin-left:auto;font-size:13px;color:var(--ink-3)}
+.cell.doc{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 16px}
+.cell.doc .dt{font-size:15px;font-weight:500;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cell.doc .dm{font-size:12px;color:var(--ink-3)}
+.cell.more{min-height:46px;justify-content:center;display:flex;color:var(--accent);font-size:15px;font-weight:500}
+.group li+li .cell.doc::before,.group li+li .cell.more::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep)}

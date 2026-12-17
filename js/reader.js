@@ -141,7 +141,7 @@ export function initReader() {
   $('readerAction').addEventListener('click', () => {
     const v = top(); if (!v) return;
     if (v.k === 'news') render(true);
-    else if (v.k === 'article') { const on = toggleLater(v.item); $('readerAction').textContent = on ? '保存済み' : 'あとで読む'; toast(on ? 'あとで読むに保存しました（タスク画面）' : '保存を取り消しました'); }
+    else if (v.k === 'article') { const on = toggleLater(v.item); $('readerAction').textContent = on ? '保存済み' : 'あとで読む'; toast(on ? 'あとで読むに保存しました（資料タブ）' : '保存を取り消しました'); }
     else if (v.k === 'videos') { v.manage = !v.manage; if (!v.manage) v.items = null; render(); }
   });
   body().addEventListener('click', (e) => {
