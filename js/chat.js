@@ -21,16 +21,45 @@ const atMe = () => `@${me()}さん`;
 const TIMES = ['10:00', '11:00', '13:30', '14:00', '15:00', '16:30'];
 const DAYS = ['月曜', '火曜', '水曜', '木曜', '金曜'];
 
-const NEWS_SHARE = [
-  (a, b, gl) => `${greet()}。${gl}まわりで気になったニュースを共有します。特に${q(a)}は、うちの${pick(['提案', '企画', '営業活動'])}にも関わりそうです。`,
-  (a, b, gl) => `${greet()}。${q(a)}が${a.source}で取り上げられていました。関連記事もまとめて置いておきます。`,
-  (a, b, gl) => `${gl}の動きを共有します。${q(a)}と${q(b)}の2本は目を通しておくと良さそうです。お手すきの際にご確認ください。`,
-  (a, b, gl) => `${greet()}。ニュースチェックの共有です。気になるものがあれば、ここで話しましょう。`,
-];
+// 担当ジャンルごとの共有文
+const NEWS_SHARE = {
+  '総合': [
+    (a, b) => `${greet()}。気になったニュースを共有します。特に${q(a)}は、うちの${pick(['提案', '企画', '営業活動'])}にも関わりそうです。`,
+    (a, b) => `${greet()}。${q(a)}が${a.source}で取り上げられていました。関連記事もまとめて置いておきます。`,
+    (a, b) => `業界の動きを共有します。${q(a)}と${q(b)}の2本は目を通しておくと良さそうです。お手すきの際にご確認ください。`,
+  ],
+  'SNS': [
+    (a) => `${greet()}。SNSで話題になっている件を共有します。${q(a)}は、うちのアカウント運用にも参考になりそうです。`,
+    (a) => `今日のSNSトピックです。${q(a)}、投稿の切り口に使えそうなのでチェックしておいてください。`,
+    (a, b) => `SNSまわりの動きをまとめました。${q(a)}と${q(b)}は、反応の出方も含めて見ておきたいです。`,
+  ],
+  '動画': [
+    (a) => `${greet()}。動画まわりのニュースです。${q(a)}は、今後の動画施策を考えるうえで押さえておきたいですね。`,
+    (a) => `動画配信の動きを共有します。${q(a)}あたりは、視聴の傾向にも影響しそうです。`,
+    (a) => `動画広告の企画の参考に。${q(a)}、尺や見せ方のヒントになりそうです。`,
+  ],
+  'エンタメ': [
+    (a) => `${greet()}。エンタメで話題のものを共有します。${q(a)}は、キャンペーンのタイアップ候補としても気になります。`,
+    (a) => `エンタメの最新トピックです。${q(a)}、若い層への訴求のヒントになりそうです。`,
+    (a, b) => `今週のエンタメ動向です。${q(a)}と${q(b)}は、話題性が高そうなので要チェックです。`,
+  ],
+  '経済': [
+    (a) => `${greet()}。経済ニュースの共有です。${q(a)}は、来期の予算策定にも影響しそうなので注視しています。`,
+    (a) => `市況の動きを共有します。${q(a)}、コスト面への影響を経理でも確認しておきます。`,
+    (a, b) => `経理部から経済トピックの共有です。${q(a)}と${q(b)}は、取引条件の見直しにも関わるかもしれません。`,
+  ],
+  'IT・テック': [
+    (a) => `${greet()}。IT系のニュースです。${q(a)}は、社内システムにも関係しそうなので要チェックです。`,
+    (a) => `技術動向の共有です。${q(a)}、セキュリティ面も含めて見ておきます。`,
+  ],
+};
+const shareText = (p, a, b) => pick(NEWS_SHARE[p.beat] || NEWS_SHARE['総合'])(a, b || a);
 const NEWS_REACT = {
   '営業部': [(p, i) => `${at(p)} ありがとうございます。${q(i)}、来週の商談でも話題に出そうなので資料に一言入れておきます。`, (p, i) => `これは取引先も気にしていそうですね。先方の反応も聞いてみます。`, (p, i) => `${at(p)} 助かります。提案の切り口に使えそうなので、少し深掘りしてみます。`],
   '広報部': [(p, i) => `SNSでも反応が出始めていますね。引き続きウォッチしておきます。`, (p, i) => `${q(i)}の件、弊社として言及が必要か、広報内で確認しておきます。`, (p, i) => `${at(p)} ありがとうございます。関連投稿の反応を後でまとめて共有しますね。`],
   '情報システム部': [(p, i) => `技術的な背景を少し調べてみます。要点がまとまったら共有しますね。`, (p, i) => `社内システムへの影響は今のところなさそうです。念のため引き続き見ておきます。`, (p, i) => `${at(p)} 関連資料を共有フォルダに置いておきました。`],
+  'マーケティング部': [(p, i) => `${at(p)} ありがとうございます。${q(i)}、次のキャンペーン案の参考にさせてください。`, (p, i) => `これはターゲット層にも刺さりそうですね。施策に落とし込めるか考えてみます。`, (p, i) => `${at(p)} 共有ありがとうございます。競合の反応も見ておきます。`],
+  '経理部': [(p, i) => `${at(p)} ありがとうございます。予算への影響がないか、念のため試算しておきます。`, (p, i) => `${q(i)}、コスト面で気になる点があれば経理からも共有しますね。`, (p, i) => `${at(p)} 共有ありがとうございます。数字の裏付けも確認しておきます。`],
   '企画部': [(p, i) => `${at(p)} ありがとうございます。次の企画会議のテーマになりそうですね。`, (p, i) => `私の方でも関連情報を集めておきます。`, (p, i) => `${q(i)}、数字面も含めて整理してみます。`],
   '部長': [(p, i) => `ありがとう。各自、担当領域への影響を見ておいてください。`, (p, i) => `${q(i)}の件は、次回の定例で5分ほど取り上げましょう。`, (p, i) => `${at(p)} まとめありがとう。引き続きよろしく。`, (p, i) => `了解。気になる点があれば早めに共有を。`],
 };
@@ -54,11 +83,15 @@ const PJ_ASK = [(g) => `${atMe()}、${pick(g.docs)}についてご意見いた�
 const DM_OPEN = [
   () => [`${greet()}。少しよろしいでしょうか。`, `明日の打ち合わせ、${pick(['10時', '11時', '14時', '15時半'])}からで問題ないでしょうか？`],
   () => [`先ほどの資料、ありがとうございました！`, `1点だけ確認させてください。後ほど5分ほどお時間いただけますか？`],
-  (it) => it && [`${greet()}。この記事、${me()}さんの担当にも関係しそうなので共有です。`, { card: it }],
+  (it, p) => it && [`${greet()}。${p && p.beat !== '総合' ? p.beatLabel.replace('担当', '') + 'まわりで' : ''}気になる記事があったので共有です。${me()}さんの担当にも関係しそうです。`, { card: it }],
   (it) => it && [`業界動向共有で出ていた${q(it)}の件、${me()}さんはどう思われますか？`, { card: it }],
   () => [`${greet()}。${pick(['来週の報告会', '先方との打ち合わせ', '月次レポート'])}の件で、少し相談させてください。`, `今日中に15分ほどお時間いただけますか？`],
   () => [`共有フォルダの${pick(['議事録', '見積書', '提案資料'])}、最新版に差し替えておきました。`],
   () => [`今日の午後、会議室Bを押さえておきました。資料は印刷して持っていきますね。`],
+  () => [`${greet()}。来週の${pick(['出張', '展示会', '研修'])}の件、日程が決まったので共有します。`, `詳細は後ほどメールで送りますね。`],
+  () => [`さっきの会議、お疲れさまでした！`, `議事録をまとめて、共有フォルダに入れておきました。`],
+  () => [`${greet()}。例の資料、今日中に一度見ていただけると助かります。`],
+  () => [`来月の社内勉強会、${me()}さんもぜひ参加しませんか？テーマは${pick(['生成AIの業務活用', 'SNS運用のコツ', 'データ分析の基礎'])}です。`],
 ];
 const DM_BOSS = [() => [`お疲れさま。来週の報告会の件で少し相談したいです。どこかで15分ください。`], () => [`先日の資料、よくまとまっていました。この調子でお願いします。`], () => [`明日の部内会議、議題に1つ追加してもらえますか。詳細はメールで送ります。`]];
 const DM_ACK = ['ありがとうございます！承知しました。', '了解です。こちらでも確認してみますね。', 'はい、大丈夫です。よろしくお願いします。', '承知しました。また何かあればご連絡します。', 'ありがとうございます、助かります！'];
@@ -75,11 +108,10 @@ async function newsFor(genre, n = 5) {
   return shuffle(pool.slice(0, 14)).slice(0, n);
 }
 async function groupNews(g, sharer, userTxt) {
-  const its = await newsFor(g.genre); if (!its.length) return groupPj(g, sharer, userTxt);
+  const its = await newsFor(sharer.beat); if (!its.length) return groupPj(g, sharer, userTxt);
   prefetch(its);
-  const gl = g.genre === '総合' ? '業界' : g.genre;
   const lead = userTxt ? `${atMe()} 承知しました。` : '';
-  const out = [msg(sharer.id, lead + pick(NEWS_SHARE)(its[0], its[1] || its[0], gl), its)];
+  const out = [msg(sharer.id, lead + shareText(sharer, its[0], its[1]), its)];
   const others = bossLast(shuffle(members(g).filter((c) => c !== sharer)).slice(0, 1 + Math.floor(Math.random() * Math.min(3, g.members.length - 1))));
   const askAt = Math.floor(Math.random() * others.length); let prev = sharer;
   others.forEach((c, i) => { const it = its[(i + 1) % its.length]; out.push(msg(c.id, i === askAt && !c.boss ? pick(NEWS_ASK)(it) : pick(NEWS_REACT[c.role])(prev.id, it))); prev = c; });
@@ -93,8 +125,8 @@ function groupPj(g, sharer, userTxt) {
   return out;
 }
 function dmLines(p, it, fixed) {
-  let lines = fixed ? fixed(it) : null; const bank = p.boss ? DM_BOSS : DM_OPEN;
-  for (let k = 0; k < 10 && !lines; k++) lines = pick(bank)(it);
+  let lines = fixed ? fixed(it, p) : null; const bank = p.boss ? DM_BOSS : DM_OPEN;
+  for (let k = 0; k < 10 && !lines; k++) lines = pick(bank)(it, p);
   const out = [];
   for (const l of lines) { if (typeof l === 'string') out.push(msg(p.id, l)); else if (out.length) out[out.length - 1].items = [l.card]; }
   return out;
@@ -102,10 +134,10 @@ function dmLines(p, it, fixed) {
 async function dmRound(p, userTxt) {
   if (userTxt) {
     const out = [msg(p.id, pick(DM_ACK))];
-    if (!p.boss && Math.random() < 0.35) { const its = await newsFor(pick(GROUPS).genre, 1); if (its[0]) { prefetch(its); out.push(msg(p.id, 'ちなみに、こちらの記事はご覧になりましたか？', its)); } }
+    if (!p.boss && Math.random() < 0.35) { const its = await newsFor(p.beat, 1); if (its[0]) { prefetch(its); out.push(msg(p.id, 'ちなみに、こちらの記事はご覧になりましたか？', its)); } }
     return out;
   }
-  const its = await newsFor(pick(GROUPS).genre, 1); if (its[0]) prefetch(its);
+  const its = await newsFor(p.beat, 1); if (its[0]) prefetch(its);
   return dmLines(p, its[0]);
 }
 
@@ -214,7 +246,7 @@ export function openConv(id) {
   const c = conv(id); current = id;
   const s = S(id); s.u = 0; s.at = false; persist();
   $('convAv').innerHTML = avatar(c, 's'); $('convTitle').textContent = c.n;
-  $('convSub').textContent = c.type === 'g' ? `${c.members.length + 1}人のメンバー` : person(c.pid).role;
+  $('convSub').textContent = c.type === 'g' ? `${c.members.length + 1}人のメンバー` : `${person(c.pid).role}・${person(c.pid).beatLabel}`;
   $('composerInput').placeholder = `${c.n}へメッセージ`;
   openPanel('p-conv', () => { current = null; $('composerInput').blur(); renderList(); });
   renderThread('jump'); renderList();

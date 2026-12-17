@@ -1,6 +1,6 @@
 // アプリの画面ファイルをキャッシュして、起動を速く・オフラインでも開けるようにする
 // 通信できるときは常に最新を取りに行く（更新がすぐ反映されるように）
-const CACHE = 'taskboard-v2';
+const CACHE = 'taskboard-v3';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon-180.png', 'js/main.js', 'js/util.js', 'js/ui.js', 'js/feeds.js', 'js/people.js', 'js/reader.js', 'js/chat.js', 'js/mail.js', 'js/tasks.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

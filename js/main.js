@@ -2,7 +2,7 @@
 import { $, load, save, settings, saveSettings, hm } from './util.js';
 import { initTabs, initPanels, initSheets, initBanner, openSheet, closeSheets, toast } from './ui.js';
 import { getGenre, isFresh } from './feeds.js';
-import { GROUPS } from './people.js';
+import { CAST } from './people.js';
 import { initReader } from './reader.js';
 import { initChat, renderList, talkNow, resetChat } from './chat.js';
 import { initMail, render as renderMail, resetMail } from './mail.js';
@@ -37,7 +37,7 @@ $('setReset').addEventListener('click', (e) => {
 
 /* よく使うジャンルを先に読み込んでおく */
 setTimeout(async () => {
-  const gs = [...new Set(['総合', ...GROUPS.map((g) => g.genre)])];
+  const gs = [...new Set(['総合', ...CAST.map((c) => c.beat)])];
   for (const g of gs) if (!isFresh(g)) { try { await getGenre(g); } catch {} }
 }, 1000);
 

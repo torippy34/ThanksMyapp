@@ -10,6 +10,13 @@ export const FEEDS = {
   'スポーツ': [YH('sports')],
   'ゲーム': ['https://automaton-media.com/feed/', 'https://www.4gamer.net/rss/index.xml'],
   'ライフ': ['https://www.lifehacker.jp/feed/index.xml', YH('science')],
+  'SNS': ['https://gaiax-socialmedialab.jp/feed', 'https://markezine.jp/rss/new/20/index.xml', YH('it'), YH('entertainment'), 'https://gigazine.net/news/rss_2.0/'],
+  '動画': ['https://av.watch.impress.co.jp/data/rss/1.0/avw/feed.rdf', YH('entertainment'), 'https://realsound.jp/feed', 'https://www.gizmodo.jp/index.xml', YH('it')],
+};
+// 一般ニュースからテーマに合う記事だけを拾うためのキーワード（専門の配信元の記事はそのまま使う）
+const TOPIC = {
+  'SNS': { re: /SNS|Ｘ|旧Twitter|ツイッター|Twitter|インスタ|Instagram|TikTok|ティックトック|Threads|LINE|インフルエンサー|炎上|バズ|フォロワー|投稿|ハッシュタグ|ショート動画|ソーシャル/, keep: /socialmedialab|markezine/ },
+  '動画': { re: /動画|YouTube|ユーチューブ|配信|Netflix|ネトフリ|Prime Video|アマプラ|Disney\+|TVer|ABEMA|Hulu|U-NEXT|映像|ストリーミング|VTuber|Vtuber|ライブ配信|ショート|TikTok|サブスク/, keep: /av\.watch/ },
 };
 export const GENRES = Object.keys(FEEDS);
 
@@ -35,6 +42,10 @@ function source(t) {
   if (/lifehacker|ライフハッカー/i.test(t)) return 'ライフハッカー';
   if (/東洋経済/.test(t)) return '東洋経済オンライン';
   if (/gigazine/i.test(t)) return 'GIGAZINE';
+  if (/gaiax|ガイアックス|socialmedialab/i.test(t)) return 'ソーシャルメディアラボ';
+  if (/markezine/i.test(t)) return 'MarkeZine';
+  if (/av watch/i.test(t)) return 'AV Watch';
+  if (/real ?sound|リアルサウンド/i.test(t)) return 'リアルサウンド';
   return t.split(/[|｜:：\-–—]/)[0].trim().slice(0, 20) || 'ニュース';
 }
 function parseDate(s) { if (!s) return 0; let t = Date.parse(s); if (isNaN(t)) t = Date.parse(String(s).replace(' ', 'T') + 'Z'); return isNaN(t) ? 0 : t; }
@@ -77,9 +88,18 @@ export function getGenre(g, force) {
   if (!force && isFresh(g)) return Promise.resolve(feedCache[g].items);
   if (inflightG[g]) return inflightG[g];
   return (inflightG[g] = (async () => {
-    const rs = await Promise.allSettled((FEEDS[g] || FEEDS['総合']).map(getFeed));
+    const urls = FEEDS[g] || FEEDS['総合'], tp = TOPIC[g];
+    const rs = await Promise.allSettled(urls.map(getFeed));
     const seen = new Set(), items = [];
-    for (const r of rs) if (r.status === 'fulfilled') for (const it of r.value) if (it.title && !seen.has(it.title)) { seen.add(it.title); items.push(it); }
+    rs.forEach((r, k) => {
+      if (r.status !== 'fulfilled') return;
+      const keepAll = tp && tp.keep.test(urls[k]);
+      for (const it of r.value) {
+        if (!it.title || seen.has(it.title)) continue;
+        if (tp && !keepAll && !tp.re.test(it.title + ' ' + it.desc)) continue;
+        seen.add(it.title); items.push(it);
+      }
+    });
     items.sort((a, b) => b.ts - a.ts);
     if (!items.length) { if (feedCache[g]) return feedCache[g].items; throw new Error('empty'); }
     feedCache[g] = { at: Date.now(), items: items.slice(0, 30) }; save('feeds', feedCache);
