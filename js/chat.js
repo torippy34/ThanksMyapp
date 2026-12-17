@@ -289,7 +289,7 @@ async function round(id, userTxt, auto) {
   if (busy || queue.length) return;
   busy = true; lastRound = Date.now(); save('lastRound', lastRound);
   const c = conv(id); let ms = [];
-  const sharer = c.type === 'd' ? person(c.pid) : pick(members(c).filter((x) => !x.boss));
+  const sharer = c.type === 'd' ? person(c.pid) : wPick(members(c).filter((x) => !x.boss));
   if (userTxt) { typing = { id, f: sharer.id }; refresh(id); }
   try {
     if (c.type === 'd') ms = await dmRound(sharer, userTxt, auto);
@@ -336,7 +336,7 @@ function mood() {
 }
 function autoPickFor(md) {
   if (md.lunch && Math.random() < 0.55) return 'g-chat';
-  if (md.casual) return Math.random() < 0.5 ? 'g-chat' : 'd-' + pick(CAST.filter((c) => !c.boss)).id;
+  if (md.casual) return Math.random() < 0.5 ? 'g-chat' : 'd-' + wPick(CAST.filter((c) => !c.boss)).id;
   return autoPick();
 }
 // メンションに返事をしないまま25分たつと、一度だけ催促が来る
@@ -380,7 +380,11 @@ export async function watchKeywords() {
 export function ping(pid, text, delay = 20000) {
   setTimeout(() => { queue.push({ id: 'd-' + pid, m: msg(pid, text) }); save('queue', queue); reveal(); }, delay);
 }
-function autoPick() { const r = Math.random(); if (r < 0.2) return 'g-news'; if (r < 0.35) return 'g-chat'; if (r < 0.58) return pick(GROUPS.filter((g) => g.id !== 'g-news' && g.id !== 'g-chat')).id; return 'd-' + pick(CAST.filter((c) => !c.boss || Math.random() < 0.3)).id; }
+/* ---------- ユーザーの好みに合わせた比重 ---------- */
+// 好き：音楽・ファッション・コスメ・タレント・ドラマ映画・SNS／ほぼ不要：経済・IT・ゲーム／知っておく枠は控えめ
+const PREF = { '音楽': 3, 'ファッション': 3, '女性タレント': 3, 'コスメ': 2.6, 'エンタメ': 2.6, 'SNS': 2.2, '動画': 1.8, '総合': 0.6, '経済': 0.5, 'IT・テック': 0.4, 'スポーツ': 0, 'ゲーム': 0 };
+const wPick = (arr) => { const w = arr.map((p) => (PREF[p.beat] ?? 1) + 0.05); let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < arr.length; i++) if ((r -= w[i]) <= 0) return arr[i]; return arr[arr.length - 1]; };
+function autoPick() { const r = Math.random(); if (r < 0.2) return 'g-news'; if (r < 0.35) return 'g-chat'; if (r < 0.58) return pick(GROUPS.filter((g) => g.id !== 'g-news' && g.id !== 'g-chat')).id; return 'd-' + wPick(CAST.filter((c) => !c.boss || Math.random() < 0.3)).id; }
 function tick() {
   if (!settings.auto || document.hidden || busy || queue.length || pending.length) return;
   if (nudge()) return;

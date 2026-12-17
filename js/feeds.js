@@ -25,9 +25,22 @@ const TOPIC = {
   'コスメ': { re: /コスメ|化粧品|メイク|リップ|スキンケア|美容|ファンデ|香水|フレグランス|ネイル|アイシャドウ|美容液|日焼け止め|ビューティ|ヘアケア/ },
   'ファッション': { re: /ファッション|コーデ|アパレル|コレクション|ブランド|ユニクロ|GU|ZARA|スニーカー|ジャケット|コート|バッグ|着こなし|ランウェイ|ウェア|古着/ },
   '音楽': { re: /音楽|新曲|シングル|アルバム|ライブ|ツアー|楽曲|MV|ミュージック|歌手|バンド|紅白|フェス|チャート|Billboard|オリコン|主題歌|配信リリース/, keep: /natalie/ },
-  '女性タレント': { re: /女優|アイドル|モデル|ヒロイン|乃木坂|櫻坂|日向坂|AKB|ガールズ|女性タレント|歌姫|美女|アナウンサー|声優/,
+  '女性タレント': { re: /女優|アイドル|モデル|アンバサダー|起用|主演|ミューズ|イメージキャラクター|CM出演|ヒロイン|乃木坂|櫻坂|日向坂|AKB|ガールズ|女性タレント|歌姫|美女|アナウンサー|声優/,
     ng: /グラビア|水着|ビキニ|セクシー|写真集|下着|ランジェリー|離婚|逮捕|死去|訃報|亡くな|不倫|事故|容疑/ },
+  // 好みの見直し：総合・経済・ITは「知っておく枠」として絞り込む
+  '総合': { re: /税|社会保険|年金|物価|値上げ|金利|円安|円高|給付|制度|改正|義務化|最低賃金|賃上げ|地震|台風|大雪|豪雨|運休|警報|首相|内閣|選挙|国会|政府|法案|万博|五輪|気象|感染|AI/,
+    ng: /逮捕|容疑|殺害|殺人|死亡|事故|不倫|離婚|熱愛|交際|破局|炎上|書類送検|暴行|詐欺|盗/ },
+  '経済': { re: /税|社会保険|年金|物価|値上げ|値下げ|金利|日銀|円安|円高|給付|手当|補助金|制度|改正|最低賃金|賃上げ|ボーナス|NISA|iDeCo|保険料|電気代|ガス代|ガソリン|家計|住宅ローン|ふるさと納税|消費税|インボイス/ },
+  'IT・テック': { re: /AI|人工知能|生成AI|ChatGPT|OpenAI|Anthropic|Claude|Gemini|Copilot|LLM|大規模言語モデル|AIエージェント/ },
   '動画': { re: /動画|YouTube|ユーチューブ|配信|Netflix|ネトフリ|Prime Video|アマプラ|Disney\+|TVer|ABEMA|Hulu|U-NEXT|映像|ストリーミング|VTuber|Vtuber|ライブ配信|ショート|TikTok|サブスク/, keep: /av\.watch/ },
+};
+// ジャンル内で優先する／後回しにする話題（ヒアリング結果）
+const BOOST = {
+  '音楽': { up: /Nissy|西島隆弘|AAA|ダンス|J-POP|BE:FIRST|Da-iCE|三浦大知|SKY-HI|EXILE|三代目|LDH|BMSG|JO1|INI|Travis Japan|Snow Man|SixTONES|ボーイズグループ|ダンスボーカル|振り付け/, down: /演歌|クラシック|吹奏楽|握手会/ },
+  '女性タレント': { up: /出演|主演|起用|アンバサダー|CM|広告|ブランド|ドラマ|映画|舞台|ミューズ|イメージキャラクター|表紙/, down: /握手|卒業|生誕祭|総選挙/ },
+  'エンタメ': { up: /Netflix|ネトフリ|配信|ドラマ|映画|主演|キャスト|バズ|話題|SNS|TikTok|YouTube|VTuber|YouTuber/ },
+  'SNS': { up: /バズ|話題|TikTok|インスタ|Instagram|YouTuber|VTuber|トレンド|拡散/ },
+  '動画': { up: /Netflix|ネトフリ|配信|ドラマ|映画|YouTube|YouTuber|VTuber|TikTok/ },
 };
 export const GENRES = Object.keys(FEEDS);
 
@@ -106,6 +119,8 @@ function getFeed(url) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const feedCache = load('feeds', {});
+// 絞り込み条件を変えたジャンルは、保存済みの一覧を一度だけ捨てる
+if (load('feedsV', 0) < 2) { for (const g of ['総合', '経済', 'IT・テック', '音楽', '女性タレント', 'エンタメ', 'SNS', '動画']) delete feedCache[g]; save('feeds', feedCache); save('feedsV', 2); }
 const inflightG = {};
 export const isFresh = (g) => { const c = feedCache[g]; return !!(c && c.items.length && Date.now() - c.at < 10 * 60000); };
 export const cachedGenre = (g) => (feedCache[g] && feedCache[g].items) || [];
@@ -127,7 +142,9 @@ export function getGenre(g, force) {
         seen.add(it.title); items.push(it);
       }
     });
-    items.sort((a, b) => b.ts - a.ts);
+    // 好みに合う話題を先頭に（新しさも考慮）
+    const bo = BOOST[g], score = (it) => it.ts / 3600000 + (bo && bo.up.test(it.title + ' ' + it.desc) ? 24 : 0) - (bo && bo.down && bo.down.test(it.title + ' ' + it.desc) ? 24 : 0);
+    items.sort((a, b) => score(b) - score(a));
     if (!items.length) { if (feedCache[g]) return feedCache[g].items; throw new Error('empty'); }
     feedCache[g] = { at: Date.now(), items: items.slice(0, 30) }; save('feeds', feedCache);
     return feedCache[g].items;
@@ -221,7 +238,7 @@ export async function resolveChannel(s) {
 
 /* ---------- 好きなキーワードのニュース ---------- */
 // 別名でも拾えるように（例：Nissy＝西島隆弘）
-const ALIAS = { 'nissy': ['西島隆弘', 'Nissy'], '齋藤飛鳥': ['齋藤飛鳥', '斎藤飛鳥'] };
+const ALIAS = { 'nissy': ['西島隆弘', 'Nissy'], '齋藤飛鳥': ['齋藤飛鳥', '斎藤飛鳥'], 'ジルサンダー': ['ジルサンダー', 'JIL SANDER', 'Jil Sander'], 'netflix': ['Netflix', 'ネットフリックス', 'ネトフリ'] };
 const kwCache = load('kwnews', {});
 const inflightK = {};
 export function kwTerms(k) { return ALIAS[k.toLowerCase()] || ALIAS[k] || [k]; }
