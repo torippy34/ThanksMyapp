@@ -419,7 +419,7 @@ export function ping(pid, text, delay = 20000) {
 /* ---------- ユーザーの好みに合わせた比重 ---------- */
 // 好き：音楽・ファッション・コスメ・タレント・ドラマ映画・SNS／ほぼ不要：経済・IT・ゲーム／知っておく枠は控えめ
 const PREF = { '音楽': 3, 'ファッション': 3, '女性タレント': 3, 'セレブコーデ': 2.8, 'プチプラ': 2.4, 'コスメ': 2.6, 'エンタメ': 2.6, 'ドラマ・映画': 2.6, '配信作品': 2.6, 'SNS': 2.2, 'クリエイター': 2.2, '動画': 1.8, '熱愛': 1.4, '事件': 1, '事故': 0.8, '総合': 0.6, '経済': 0.5, 'IT・テック': 0.4, 'スポーツ': 0, 'ゲーム': 0 };
-const wPick = (arr) => { const w = arr.map((p) => (PREF[p.beat] ?? 1) + 0.05); let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < arr.length; i++) if ((r -= w[i]) <= 0) return arr[i]; return arr[arr.length - 1]; };
+const wPick = (arr) => { const w = arr.map((p) => ((PREF[p.beat] ?? 1) + 0.05) * (S('d-' + p.id).msgs.length < 8 ? 3 : 1)); let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < arr.length; i++) if ((r -= w[i]) <= 0) return arr[i]; return arr[arr.length - 1]; };
 function autoPick() { const r = Math.random(); if (r < 0.12) return 'g-news'; if (r < 0.25) return 'g-chat'; if (r < 0.45) return pick(GROUPS.filter((g) => g.newsOnly && g.id !== 'g-money')).id; if (r < 0.58) return pick(GROUPS.filter((g) => g.id !== 'g-news' && g.id !== 'g-chat' && (!g.newsOnly || g.id === 'g-money'))).id; return 'd-' + wPick(CAST.filter((c) => !c.boss || Math.random() < 0.3)).id; }
 function tick() {
   if (!settings.auto || document.hidden || busy || queue.length || pending.length) return;
@@ -519,10 +519,28 @@ function seed() {
 export function resetChat() { state = {}; queue = []; save('queue', []); lastRound = 0; save('lastRound', 0); persist(); seed(); renderList(); }
 
 /* ---------- 初期化 ---------- */
+// 後から増えたメンバー・グループ：まだ会話が無ければ、着任の挨拶とグループの立ち上げを届ける
+const HELLO = [
+  (p, g) => [`${me()}さん、はじめまして。${p.role}の${p.s}です。${g ? g.n + 'に配属になりました。' : ''}${p.beatLabel}を担当しています。`, `気になるニュースがあれば随時共有しますので、よろしくお願いします！`],
+  (p, g) => [`お疲れさまです、${p.role}の${p.n}です。本日から${g ? g.n + 'で' : ''}${p.beatLabel}を担当します。`, `${me()}さんにも関係しそうな話題は、こちらで直接お送りしますね。`],
+];
+function seedNew() {
+  const now = Date.now(); let n = 0;
+  GROUPS.filter((g) => g.newsOnly && !S(g.id).msgs.length).forEach((g, i) => {
+    let ts = now - 60000 * (40 + i * 9);
+    groupPj(g, pick(members(g).filter((x) => !x.boss)), '').forEach((m) => { m.ts = ts; ts += 60000 * (1 + Math.random() * 3); S(g.id).msgs.push(m); });
+    S(g.id).u = 1;
+  });
+  CAST.filter((p) => !S('d-' + p.id).msgs.length).forEach((p) => {
+    const g = GROUPS.find((x) => x.newsOnly && x.members.includes(p.id));
+    queue.push(...pick(HELLO)(p, g).map((t) => ({ id: 'd-' + p.id, m: msg(p.id, t) }))); n++;
+  });
+  if (n || queue.length) { save('queue', queue); persist(); setTimeout(reveal, 4000); }
+}
 export function initChat() {
   setTimeout(watchKeywords, 15000); setInterval(watchKeywords, 8 * 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(watchKeywords, 3000); });
-  seed(); renderList();
+  seed(); seedNew(); renderList();
   $('convList').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) openConv(b.dataset.id); });
   $('chatSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; for (const x of $('chatSeg').children) x.classList.toggle('on', x === b); renderList(); });
   $('chatSearch').addEventListener('input', renderList);
