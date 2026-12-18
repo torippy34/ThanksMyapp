@@ -13,7 +13,12 @@ const S = (id) => state[id] || (state[id] = { msgs: [], u: 0, at: false });
 const persist = () => save('chat', state);
 let queue = load('queue', []);
 let lastRound = load('lastRound', 0);
-let busy = false, revealing = false, current = null, typing = null, filter = 'all';
+// 複数の会話が同時に進む。building：返事を組み立て中の会話、workers：表示中の会話、typing：会話ごとの入力中の人
+let current = null, filter = 'all';
+const building = new Set(), workers = new Set(), typing = {};
+const MAX_LIVE = 3;
+const busyIn = (id) => building.has(id) || workers.has(id) || queue.some((q) => q.id === id);
+const liveCount = () => new Set([...building, ...workers]).size;
 const pending = []; // 会話の進行中に送ったメッセージへの返事待ち
 
 /* ---------- 文面（型） ---------- */
@@ -322,11 +327,11 @@ async function dmRound(p, userTxt, auto) {
 
 /* ---------- 進行 ---------- */
 async function round(id, userTxt, auto) {
-  if (busy || queue.length) return;
-  busy = true; lastRound = Date.now(); save('lastRound', lastRound);
+  if (busyIn(id)) return;
+  building.add(id); lastRound = Date.now(); save('lastRound', lastRound);
   const c = conv(id); let ms = [];
   const sharer = c.type === 'd' ? person(c.pid) : wPick(members(c).filter((x) => !x.boss));
-  if (userTxt) { typing = { id, f: sharer.id }; refresh(id); }
+  if (userTxt) { typing[id] = [sharer.id]; refresh(id); }
   try {
     if (c.type === 'd') ms = await dmRound(sharer, userTxt, auto);
     else if (c.casual) ms = Math.random() < 0.2 ? await groupNews({ ...c }, pick(members(c).filter((x) => ['エンタメ', 'コスメ', 'ファッション', '音楽', '女性タレント', 'ドラマ・映画', '配信作品', 'クリエイター', 'セレブコーデ', 'プチプラ', '熱愛'].includes(x.beat))), userTxt) : smallTalk(c, sharer, userTxt);
@@ -334,31 +339,40 @@ async function round(id, userTxt, auto) {
     else ms = (c.id === 'g-news' || c.newsOnly || Math.random() < (userTxt ? 0.7 : 0.45)) ? await groupNews(c, sharer, userTxt) : groupPj(c, sharer, userTxt);
   } catch { ms = []; }
   if (!ms.length && userTxt) ms = [msg(sharer.id, `${atMe()} 承知しました。確認して後ほどご連絡します。`)];
-  queue.push(...ms.map((m) => ({ id, m }))); save('queue', queue); busy = false; reveal();
+  queue.push(...ms.map((m) => ({ id, m }))); save('queue', queue); building.delete(id); if (!ms.length) delete typing[id]; reveal();
 }
-async function reveal() {
-  if (revealing) return; revealing = true;
-  while (queue.length) {
-    const { id, m } = queue[0];
-    typing = { id, f: m.f }; refresh(id);
-    await sleep(Math.min(4200, 1100 + m.text.length * 26));
-    queue.shift(); save('queue', queue);
-    m.ts = Date.now(); typing = null;
+// 会話ごとに別々に表示する。グループでは次の人も先に打ち始めるので、入力中が重なる
+function reveal() { for (const id of new Set(queue.map((q) => q.id))) if (!workers.has(id)) work(id); }
+async function work(id) {
+  workers.add(id);
+  const c = conv(id);
+  while (true) {
+    const k = queue.findIndex((q) => q.id === id); if (k < 0) break;
+    const { m } = queue[k];
+    const nx = queue.find((q, j) => j > k && q.id === id);
+    typing[id] = [m.f]; if (c.type === 'g' && nx && nx.m.f !== m.f && Math.random() < 0.6) typing[id].push(nx.m.f);
+    refresh(id);
+    await sleep(Math.min(4200, 1100 + m.text.length * 26) * (typing[id].length > 1 ? 0.8 : 1));
+    queue.splice(queue.indexOf(queue.find((q) => q.m === m)), 1); save('queue', queue);
+    m.ts = Date.now();
     const s = S(id); s.msgs.push(m); s.msgs = s.msgs.slice(-80);
     if (m.ev) addEvent(m.ev);
     // 自分の直前の発言に既読を付ける
-    for (let i = s.msgs.length - 2; i >= 0 && s.msgs[i].r === 'me'; i--) s.msgs[i].seen = conv(id).type === 'd' ? 1 : Math.max(1, conv(id).members.length - Math.floor(Math.random() * 2));
+    for (let i = s.msgs.length - 2; i >= 0 && s.msgs[i].r === 'me'; i--) s.msgs[i].seen = c.type === 'd' ? 1 : Math.max(1, c.members.length - Math.floor(Math.random() * 2));
     const toMe = m.text.includes('@' + me());
     if (current !== id) {
       s.u++; if (toMe) s.at = true;
-      const c = conv(id), p = person(m.f);
+      const p = person(m.f);
       if (c.type === 'd' || toMe) banner(avatar({ pid: p.id }, 'l'), c.type === 'd' ? p.n : `${c.n}・${p.s}`, m.text.replace(/\s+/g, ' '), () => openConv(id));
     }
+    // 先に打ち始めていた人は、入力中のまま残す
+    typing[id] = (typing[id] || []).filter((f) => f !== m.f || (nx && nx.m.f === f));
     persist(); refresh(id);
-    await sleep(500 + Math.random() * 900);
+    await sleep(typing[id].length ? 250 + Math.random() * 400 : 500 + Math.random() * 900);
   }
-  revealing = false; refresh(current);
-  if (pending.length) { const [id, t, a] = pending.shift(); setTimeout(() => round(id, t, a), 600); }
+  delete typing[id]; workers.delete(id); refresh(id);
+  const k = pending.findIndex((x) => x[0] === id);
+  if (k >= 0) { const [pid, t, a] = pending.splice(k, 1)[0]; setTimeout(() => round(pid, t, a), 600); }
 }
 /* ---------- 勤務時間に合わせた動き ---------- */
 // 平日9〜18時は活発、昼休みは雑談多め、夜・早朝・休日は静か
@@ -422,12 +436,16 @@ const PREF = { '音楽': 3, 'ファッション': 3, '女性タレント': 3, '�
 const wPick = (arr) => { const w = arr.map((p) => ((PREF[p.beat] ?? 1) + 0.05) * (S('d-' + p.id).msgs.length < 8 ? 3 : 1)); let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < arr.length; i++) if ((r -= w[i]) <= 0) return arr[i]; return arr[arr.length - 1]; };
 function autoPick() { const r = Math.random(); if (r < 0.12) return 'g-news'; if (r < 0.25) return 'g-chat'; if (r < 0.45) return pick(GROUPS.filter((g) => g.newsOnly && g.id !== 'g-money')).id; if (r < 0.58) return pick(GROUPS.filter((g) => g.id !== 'g-news' && g.id !== 'g-chat' && (!g.newsOnly || g.id === 'g-money'))).id; return 'd-' + wPick(CAST.filter((c) => !c.boss || Math.random() < 0.3)).id; }
 function tick() {
-  if (!settings.auto || document.hidden || busy || queue.length || pending.length) return;
+  if (!settings.auto || document.hidden || liveCount() >= MAX_LIVE) return;
   if (nudge()) return;
   const md = mood();
-  if (Date.now() - lastRound >= settings.iv * 60000 / md.rate) round(autoPickFor(md));
+  if (Date.now() - lastRound < settings.iv * 60000 / md.rate) return;
+  // ときどき2〜3か所で同時に会話が始まる
+  const n = Math.min(MAX_LIVE - liveCount(), md.rate >= 0.8 && Math.random() < 0.45 ? (Math.random() < 0.35 ? 3 : 2) : 1);
+  const ids = new Set(); for (let t = 0; ids.size < n && t < 10; t++) { const id = autoPickFor(md); if (!busyIn(id)) ids.add(id); }
+  [...ids].forEach((id, k) => setTimeout(() => round(id), k * (1500 + Math.random() * 3000)));
 }
-export function talkNow() { if (busy || queue.length) { toast('会話の途中です'); return; } round(autoPick()); }
+export function talkNow() { const id = autoPick(); if (busyIn(id)) { toast('会話の途中です'); return; } round(id); }
 
 /* ---------- 一覧 ---------- */
 const fmt = (t) => {
@@ -450,8 +468,8 @@ export function renderList() {
   if (qs) arr = arr.filter((x) => x.c.n.includes(qs) || (x.l && x.l.text.includes(qs)));
   arr.sort((a, b) => (b.l ? b.l.ts : 0) - (a.l ? a.l.ts : 0));
   $('convList').innerHTML = arr.map(({ c, l, s }) => {
-    const ty = typing && typing.id === c.id;
-    return `<li><button class="cell conv${s.u ? ' unread' : ''}" data-id="${c.id}">${avatar(c)}<span><span class="top"><span class="name">${esc(c.n)}</span><span class="sub">${c.type === 'g' ? `${c.members.length + 1}人` : esc(person(c.pid).role)}</span><time>${l ? when(l.ts) : ''}</time></span><span class="bot"><span class="pv${ty ? ' typing' : ''}">${ty ? '入力中…' : esc(preview(c, l))}</span>${s.at && s.u ? '<span class="pill at">@</span>' : ''}${s.u ? `<span class="pill">${s.u > 99 ? '99+' : s.u}</span>` : ''}</span></span></button></li>`;
+    const ty = typing[c.id] && typing[c.id].length;
+    return `<li><button class="cell conv${s.u ? ' unread' : ''}" data-id="${c.id}">${avatar(c)}<span><span class="top"><span class="name">${esc(c.n)}</span><span class="sub">${c.type === 'g' ? `${c.members.length + 1}人` : esc(person(c.pid).role)}</span><time>${l ? when(l.ts) : ''}</time></span><span class="bot"><span class="pv${ty ? ' typing' : ''}">${ty ? (typing[c.id].length > 1 ? `${typing[c.id].map((f) => person(f).s).join('・')}が入力中…` : '入力中…') : esc(preview(c, l))}</span>${s.at && s.u ? '<span class="pill at">@</span>' : ''}${s.u ? `<span class="pill">${s.u > 99 ? '99+' : s.u}</span>` : ''}</span></span></button></li>`;
   }).join('') || '<li class="empty">該当するチャットはありません</li>';
   setBadge('chat', CONVS.reduce((a, c) => a + S(c.id).u, 0));
 }
@@ -479,9 +497,10 @@ function renderThread(scrollMode) {
     html += `<div class="msg${first ? ' first' : ''}">${avatar({ pid: p.id }, 's')}<div>${first ? `<div class="who"><b>${esc(p.n)}</b>${hm(new Date(m.ts))}</div>` : ''}<div class="bub${toMe ? ' tome' : ''}">${fmt(m.text)}</div>${m.items && m.items.length ? attachment(m.items, i) : ''}${m.ev ? `<button class="evchip" data-evid="${esc(m.ev.id)}">${ICON.cal}${esc(evLabel(m.ev))}〜 カレンダーに追加済み</button>` : ''}</div></div>`;
     prev = m;
   });
-  if (typing && typing.id === current) {
-    const p = person(typing.f), first = !prev || prev.f !== p.id;
+  for (const f of typing[current] || []) {
+    const p = person(f), first = !prev || prev.f !== p.id;
     html += `<div class="msg${first ? ' first' : ''}">${avatar({ pid: p.id }, 's')}<div>${first ? `<div class="who"><b>${esc(p.n)}</b>入力中</div>` : ''}<div class="bub typing"><i></i><i></i><i></i></div></div></div>`;
+    prev = { f: p.id };
   }
   if (!html) html = '<p class="empty">まだメッセージはありません</p>';
   const box = $('convBody'), near = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
@@ -557,10 +576,10 @@ export function initChat() {
     $('composerInput').value = '';
     S(current).msgs.push({ r: 'me', text: txt, ts: Date.now() }); persist(); bump('sent');
     renderThread('jump');
-    if (busy || queue.length) pending.push([current, txt, auto]); else round(current, txt, auto);
+    if (busyIn(current)) pending.push([current, txt, auto]); else round(current, txt, auto);
   });
   if (queue.length) setTimeout(reveal, 600);
-  setTimeout(() => { if (!S('g-news').msgs.length && !busy && !queue.length) round('g-news'); }, 1600);
+  setTimeout(() => { if (!S('g-news').msgs.length && !busyIn('g-news')) round('g-news'); }, 1600);
   setInterval(tick, 30000);
   setInterval(() => { if (!document.hidden && !panelOpen('p-conv')) renderList(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); renderList(); } });
